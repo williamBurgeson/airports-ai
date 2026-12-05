@@ -1,8 +1,8 @@
-using AirportsAi.Server.RateLimiting;
+using AirportsAi.Api.RateLimiting;
 using Google.GenAI;
 using Microsoft.Extensions.AI;
 
-namespace AirportsAi.Server.AiCheck;
+namespace AirportsAi.Api.AiCheck;
 
 /// <summary>
 /// Checks that the key, the model and the route to Google all work. The prompt is fixed, so the
