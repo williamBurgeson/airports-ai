@@ -5,6 +5,7 @@
 **/*.user
 .git/
 .github/
+test/
 Dockerfile
 .dockerignore
 README.md

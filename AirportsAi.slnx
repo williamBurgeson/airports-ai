@@ -1,10 +1,32 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path=".dockerignore" />
+    <File Path="Directory.Packages.props" />
     <File Path="Dockerfile" />
     <File Path="README.md" />
   </Folder>
-  <Folder Name="/src/">
-    <Project Path="src/AirportsAi.Server/AirportsAi.Server.csproj" />
+  <Folder Name="/src/" />
+  <Folder Name="/src/api/">
+    <Project Path="src/AirportsAi.Api/AirportsAi.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/application/">
+    <Project Path="src/AirportsAi.Application/AirportsAi.Application.csproj" />
+  </Folder>
+  <Folder Name="/src/domain/">
+    <Project Path="src/AirportsAi.Domain/AirportsAi.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/infrastructure/">
+    <Project Path="src/AirportsAi.Infrastructure/AirportsAi.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/presentation/">
+    <Project Path="src/AirportsAi.Presentation/AirportsAi.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/AirportsAi.Api.Tests/AirportsAi.Api.Tests.csproj" />
+    <Project Path="test/AirportsAi.Application.Tests/AirportsAi.Application.Tests.csproj" />
+    <Project Path="test/AirportsAi.Architecture.Tests/AirportsAi.Architecture.Tests.csproj" />
+    <Project Path="test/AirportsAi.Domain.Tests/AirportsAi.Domain.Tests.csproj" />
+    <Project Path="test/AirportsAi.Infrastructure.Tests/AirportsAi.Infrastructure.Tests.csproj" />
+    <Project Path="test/AirportsAi.Presentation.Tests/AirportsAi.Presentation.Tests.csproj" />
   </Folder>
 </Solution>

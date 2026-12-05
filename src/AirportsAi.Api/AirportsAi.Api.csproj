@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>67268ede-34f5-4b5f-9785-b8e215332806</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.GenAI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AirportsAi.Application\AirportsAi.Application.csproj" />
+    <ProjectReference Include="..\AirportsAi.Domain\AirportsAi.Domain.csproj" />
+    <ProjectReference Include="..\AirportsAi.Infrastructure\AirportsAi.Infrastructure.csproj" />
+    <ProjectReference Include="..\AirportsAi.Presentation\AirportsAi.Presentation.csproj" />
+  </ItemGroup>
+
+</Project>

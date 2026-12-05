@@ -1,7 +1,7 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 
-namespace AirportsAi.Server.RateLimiting;
+namespace AirportsAi.Api.RateLimiting;
 
 /// <summary>
 /// Every call to Gemini uses free-tier quota, so callers get a few requests a minute between them.
