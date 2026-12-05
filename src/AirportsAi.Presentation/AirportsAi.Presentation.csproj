@@ -7,6 +7,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AirportsAi.Application\AirportsAi.Application.csproj" />
     <ProjectReference Include="..\AirportsAi.Domain\AirportsAi.Domain.csproj" />
   </ItemGroup>

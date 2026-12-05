@@ -12,7 +12,7 @@ answer with a grid of results.
 - **Back end:** one ASP.NET Core app on Render (free tier), with three roles:
   - `POST /ask`: the host. Runs the agent loop between the model and the tools.
   - `/mcp`: the MCP server. Offers the airport tools to any AI host.
-  - `GET /airports...`: a plain REST API, the only part that reads the airport data.
+  - `GET /api/...`: a plain REST API, the only part that reads the airport data.
 - **Model:** Gemini free tier.
 
 The MCP server calls the REST API over HTTP, as it would call an existing API in a real
@@ -71,6 +71,29 @@ Each project has a test project under `test/`. Package versions are managed cent
 - **MediatR licence:** MediatR 15 needs a licence key (the community licence is free). Put it in
   user secrets as `MediatR:LicenseKey`, or in the environment variable `MediatR__LicenseKey` or
   `MEDIATR_LICENSE_KEY`. Without one it still runs, but logs a licence warning.
+
+## REST API
+
+Controllers in `AirportsAi.Presentation`, each sending a query through MediatR. The OpenAPI
+document is at `/openapi/v1.json` and a browsable reference at `/scalar`.
+
+| Route | Returns |
+|---|---|
+| `GET /api/airports` | Airports matching `code`, `territory`, `continent`, a box (`minLat`, `maxLat`, `minLon`, `maxLon`) and `name` |
+| `GET /api/airports/near?lat=&lon=` | Airports nearest the point first, optionally within `radius` in `unit` (`kilometres`, `miles`, `nauticalMiles`) |
+| `GET /api/airports/{code}` | The airports with the code, or 404 |
+| `GET /api/territories` | Territories matching `code`, `continent`, `parent` and `name` |
+| `GET /api/territories/{code}` | The territory, or 404 |
+| `GET /api/continents` | All continents |
+| `GET /api/continents/intersecting?minLat=&maxLat=&minLon=&maxLon=` | Continents overlapping the box |
+| `GET /api/continents/{code}` | The continent, or 404 |
+
+- **Lists repeat the parameter:** `?territory=FI&territory=SE`.
+- **Sorting:** `sort=territoryName,-name`; a minus sign sorts descending.
+- **Paging:** `pageIndex` (from 0) and `pageSize` (1 to 500, default 50). Paged responses include
+  `totalCount`, `pageNumber` and `totalPages`.
+- **Errors** are ProblemDetails. A 400 lists each problem against the query parameter it concerns,
+  for example `territory[1]`.
 
 ## Permissions (planned)
 
