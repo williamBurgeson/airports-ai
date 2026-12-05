@@ -18,6 +18,22 @@ answer with a grid of results.
 The MCP server calls the REST API over HTTP, as it would call an existing API in a real
 product.
 
+## Solution structure
+
+Onion architecture. Each layer is its own project, and the architecture tests check which
+layers may reference which.
+
+| Project | Depends on |
+|---|---|
+| `AirportsAi.Domain` | nothing |
+| `AirportsAi.Application` | Domain |
+| `AirportsAi.Infrastructure` | Application, Domain |
+| `AirportsAi.Presentation` | Application, Domain |
+| `AirportsAi.Api` | all of the above; the ASP.NET Core app that is deployed |
+
+Each project has a test project under `test/`. Package versions are managed centrally in
+`Directory.Packages.props`.
+
 ## Permissions (planned)
 
 The REST API is the only place permissions are decided. The MCP server acts on the user's
@@ -48,7 +64,7 @@ Built from the back:
 ## Run locally
 
 ```powershell
-dotnet run --project src/AirportsAi.Server
+dotnet run --project src/AirportsAi.Api
 ```
 
 Or with Docker:

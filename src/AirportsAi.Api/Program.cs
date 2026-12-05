@@ -1,5 +1,5 @@
-using AirportsAi.Server.AiCheck;
-using AirportsAi.Server.RateLimiting;
+using AirportsAi.Api.AiCheck;
+using AirportsAi.Api.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
