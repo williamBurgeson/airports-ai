@@ -12,7 +12,10 @@ public static class AiCheckEndpoint
 {
     public static IEndpointRouteBuilder MapAiCheck(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/ai-check", CheckAsync).RequireRateLimiting(GeminiRateLimiting.PolicyName);
+        // Not in the OpenAPI document: every call uses Gemini quota, so it is not offered to try.
+        endpoints.MapGet("/ai-check", CheckAsync)
+            .RequireRateLimiting(GeminiRateLimiting.PolicyName)
+            .ExcludeFromDescription();
         return endpoints;
     }
 

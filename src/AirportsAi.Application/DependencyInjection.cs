@@ -25,6 +25,10 @@ public static class DependencyInjection
 
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
 
+        // Validation messages in English whatever the machine's language, so they read the same
+        // locally, on the server and in tests.
+        ValidatorOptions.Global.LanguageManager.Enabled = false;
+
         return services;
     }
 }
