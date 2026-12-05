@@ -20,7 +20,7 @@ public class ContinentReadRepository(ReferenceDataContext context) : IContinentR
 
     public async Task<ContinentDto?> GetByCodeAsync(string code, CancellationToken cancellationToken = default)
     {
-        var normalisedCode = code.Trim().ToUpperInvariant();
+        var normalisedCode = CodeText.Normalise(code);
 
         return await context.Continents
             .AsNoTracking()
@@ -50,19 +50,14 @@ public class ContinentReadRepository(ReferenceDataContext context) : IContinentR
     // tested as its two halves.
     public async Task<IReadOnlyList<ContinentDto>> GetIntersectingAsync(GeoBox box, CancellationToken cancellationToken = default)
     {
-        var pieces = box.SplitAtAntimeridian();
-        var (minLatitude, maxLatitude) = (box.MinLatitude, box.MaxLatitude);
-        var (minLongitude1, maxLongitude1) = (pieces[0].MinLongitude, pieces[0].MaxLongitude);
-        var (minLongitude2, maxLongitude2) = pieces.Count > 1
-            ? (pieces[1].MinLongitude, pieces[1].MaxLongitude)
-            : (minLongitude1, maxLongitude1);
+        var bounds = SplitGeoBox.From(box);
 
         return await context.Continents
             .AsNoTracking()
             .Where(c =>
-                c.MinLatitude <= maxLatitude && c.MaxLatitude >= minLatitude &&
-                ((c.MinLongitude <= maxLongitude1 && c.MaxLongitude >= minLongitude1) ||
-                 (c.MinLongitude <= maxLongitude2 && c.MaxLongitude >= minLongitude2)))
+                c.MinLatitude <= bounds.MaxLatitude && c.MaxLatitude >= bounds.MinLatitude &&
+                ((c.MinLongitude <= bounds.MaxLongitude1 && c.MaxLongitude >= bounds.MinLongitude1) ||
+                 (c.MinLongitude <= bounds.MaxLongitude2 && c.MaxLongitude >= bounds.MinLongitude2)))
             .OrderBy(c => c.Code)
             .Select(ToDto)
             .ToListAsync(cancellationToken);
@@ -70,20 +65,17 @@ public class ContinentReadRepository(ReferenceDataContext context) : IContinentR
 
     private static IOrderedQueryable<ContinentDataEntity> Sort(
         IQueryable<ContinentDataEntity> query,
-        IReadOnlyList<SortKey<ContinentSortField>>? sort)
-    {
-        IOrderedQueryable<ContinentDataEntity>? sorted = null;
+        IReadOnlyList<SortKey<ContinentSortField>>? sort) =>
+        query.SortBy(query.SortByKeys(sort, SortByKey), c => c.Code, SortDirection.Ascending);
 
-        foreach (var key in sort ?? [])
+    private static IOrderedQueryable<ContinentDataEntity> SortByKey(
+        IQueryable<ContinentDataEntity> query,
+        IOrderedQueryable<ContinentDataEntity>? sorted,
+        SortKey<ContinentSortField> key) =>
+        key.Field switch
         {
-            sorted = key.Field switch
-            {
-                ContinentSortField.Code => query.SortBy(sorted, c => c.Code, key.Direction),
-                ContinentSortField.Name => query.SortBy(sorted, c => c.Name, key.Direction),
-                _ => throw new ArgumentOutOfRangeException(nameof(sort), key.Field, "Unknown continent sort field."),
-            };
-        }
-
-        return query.SortBy(sorted, c => c.Code, SortDirection.Ascending);
-    }
+            ContinentSortField.Code => query.SortBy(sorted, c => c.Code, key.Direction),
+            ContinentSortField.Name => query.SortBy(sorted, c => c.Name, key.Direction),
+            _ => throw new ArgumentOutOfRangeException(nameof(key), key.Field, "Unknown continent sort field."),
+        };
 }

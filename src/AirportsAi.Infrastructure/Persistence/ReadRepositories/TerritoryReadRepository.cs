@@ -17,7 +17,7 @@ public class TerritoryReadRepository(ReferenceDataContext context) : ITerritoryR
 
     public async Task<TerritoryDto?> GetByCodeAsync(string code, CancellationToken cancellationToken = default)
     {
-        var normalisedCode = code.Trim().ToUpperInvariant();
+        var normalisedCode = CodeText.Normalise(code);
 
         return await context.Territories
             .AsNoTracking()
@@ -48,19 +48,19 @@ public class TerritoryReadRepository(ReferenceDataContext context) : ITerritoryR
     {
         if (criteria.TerritoryCodes is { Count: > 0 })
         {
-            var codes = criteria.TerritoryCodes.Select(c => c.Trim().ToUpperInvariant()).ToList();
+            var codes = CodeText.Normalise(criteria.TerritoryCodes);
             query = query.Where(t => codes.Contains(t.Code));
         }
 
         if (criteria.ContinentCodes is { Count: > 0 })
         {
-            var continentCodes = criteria.ContinentCodes.Select(c => c.Trim().ToUpperInvariant()).ToList();
+            var continentCodes = CodeText.Normalise(criteria.ContinentCodes);
             query = query.Where(t => t.TerritoryContinents.Any(tc => continentCodes.Contains(tc.ContinentCode)));
         }
 
         if (!string.IsNullOrWhiteSpace(criteria.ParentTerritoryCode))
         {
-            var parentCode = criteria.ParentTerritoryCode.Trim().ToUpperInvariant();
+            var parentCode = CodeText.Normalise(criteria.ParentTerritoryCode);
             query = query.Where(t => t.ParentTerritoryCode == parentCode);
         }
 
@@ -73,23 +73,20 @@ public class TerritoryReadRepository(ReferenceDataContext context) : ITerritoryR
         return query;
     }
 
+    // Code last, so territories that tie on every requested key keep a stable order.
     private static IOrderedQueryable<TerritoryDataEntity> Sort(
         IQueryable<TerritoryDataEntity> query,
-        IReadOnlyList<SortKey<TerritorySortField>>? sort)
-    {
-        IOrderedQueryable<TerritoryDataEntity>? sorted = null;
+        IReadOnlyList<SortKey<TerritorySortField>>? sort) =>
+        query.SortBy(query.SortByKeys(sort, SortByKey), t => t.Code, SortDirection.Ascending);
 
-        foreach (var key in sort ?? [])
+    private static IOrderedQueryable<TerritoryDataEntity> SortByKey(
+        IQueryable<TerritoryDataEntity> query,
+        IOrderedQueryable<TerritoryDataEntity>? sorted,
+        SortKey<TerritorySortField> key) =>
+        key.Field switch
         {
-            sorted = key.Field switch
-            {
-                TerritorySortField.Code => query.SortBy(sorted, t => t.Code, key.Direction),
-                TerritorySortField.Name => query.SortBy(sorted, t => t.Name, key.Direction),
-                _ => throw new ArgumentOutOfRangeException(nameof(sort), key.Field, "Unknown territory sort field."),
-            };
-        }
-
-        // Code last, so territories that tie on every requested key keep a stable order.
-        return query.SortBy(sorted, t => t.Code, SortDirection.Ascending);
-    }
+            TerritorySortField.Code => query.SortBy(sorted, t => t.Code, key.Direction),
+            TerritorySortField.Name => query.SortBy(sorted, t => t.Name, key.Direction),
+            _ => throw new ArgumentOutOfRangeException(nameof(key), key.Field, "Unknown territory sort field."),
+        };
 }

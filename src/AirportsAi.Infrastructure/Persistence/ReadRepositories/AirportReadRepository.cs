@@ -26,7 +26,7 @@ public class AirportReadRepository(ReferenceDataContext context) : IAirportReadR
 
     public async Task<IReadOnlyList<AirportDto>> GetByCodeAsync(string code, CancellationToken cancellationToken = default)
     {
-        var normalisedCode = code.Trim().ToUpperInvariant();
+        var normalisedCode = CodeText.Normalise(code);
 
         return await context.Airports
             .AsNoTracking()
@@ -68,33 +68,9 @@ public class AirportReadRepository(ReferenceDataContext context) : IAirportReadR
         page ??= PageRequest.Default;
         var query = Filter(context.Airports.AsNoTracking(), criteria);
 
-        List<(AirportDto Airport, double Kilometres)> matches;
-        int totalCount;
-
-        if (radius is { } radiusInUnit)
-        {
-            matches = await WithinAsync(query, centre, GeoMath.ToKilometres(radiusInUnit, unit), cancellationToken);
-            totalCount = matches.Count;
-        }
-        else
-        {
-            totalCount = await query.CountAsync(cancellationToken);
-            var needed = Math.Min(page.Skip + page.PageSize, totalCount);
-            var searchKilometres = InitialNearestSearchKilometres;
-
-            // Every airport outside the circle is further away than every airport inside it, so
-            // once the circle holds enough airports, its nearest are the nearest of all.
-            while (true)
-            {
-                matches = await WithinAsync(query, centre, searchKilometres, cancellationToken);
-                if (matches.Count >= needed || searchKilometres >= GeoMath.MaxDistanceKilometres)
-                {
-                    break;
-                }
-
-                searchKilometres = Math.Min(searchKilometres * 2, GeoMath.MaxDistanceKilometres);
-            }
-        }
+        var (matches, totalCount) = radius is { } radiusInUnit
+            ? await WithinRadiusAsync(query, centre, GeoMath.ToKilometres(radiusInUnit, unit), cancellationToken)
+            : await NearestAsync(query, centre, page.Skip + page.PageSize, cancellationToken);
 
         var items = matches
             .OrderBy(m => m.Kilometres)
@@ -108,7 +84,41 @@ public class AirportReadRepository(ReferenceDataContext context) : IAirportReadR
         return new PagedResult<AirportWithDistanceDto>(items, totalCount, page.PageIndex, page.PageSize);
     }
 
-    private static async Task<List<(AirportDto Airport, double Kilometres)>> WithinAsync(
+    private static async Task<(List<AirportDistance> Matches, int TotalCount)> WithinRadiusAsync(
+        IQueryable<AirportDataEntity> query,
+        GeoPoint centre,
+        double radiusKilometres,
+        CancellationToken cancellationToken)
+    {
+        var matches = await WithinAsync(query, centre, radiusKilometres, cancellationToken);
+        return (matches, matches.Count);
+    }
+
+    // Every airport outside the circle is further away than every airport inside it, so once the
+    // circle holds enough airports, its nearest are the nearest of all.
+    private static async Task<(List<AirportDistance> Matches, int TotalCount)> NearestAsync(
+        IQueryable<AirportDataEntity> query,
+        GeoPoint centre,
+        int needed,
+        CancellationToken cancellationToken)
+    {
+        var totalCount = await query.CountAsync(cancellationToken);
+        needed = Math.Min(needed, totalCount);
+        var searchKilometres = InitialNearestSearchKilometres;
+
+        while (true)
+        {
+            var matches = await WithinAsync(query, centre, searchKilometres, cancellationToken);
+            if (matches.Count >= needed || searchKilometres >= GeoMath.MaxDistanceKilometres)
+            {
+                return (matches, totalCount);
+            }
+
+            searchKilometres = Math.Min(searchKilometres * 2, GeoMath.MaxDistanceKilometres);
+        }
+    }
+
+    private static async Task<List<AirportDistance>> WithinAsync(
         IQueryable<AirportDataEntity> query,
         GeoPoint centre,
         double radiusKilometres,
@@ -119,7 +129,7 @@ public class AirportReadRepository(ReferenceDataContext context) : IAirportReadR
             .ToListAsync(cancellationToken);
 
         return candidates
-            .Select(a => (Airport: a, Kilometres: GeoMath.DistanceKilometres(centre, new GeoPoint(a.Latitude, a.Longitude))))
+            .Select(a => new AirportDistance(a, GeoMath.DistanceKilometres(centre, new GeoPoint(a.Latitude, a.Longitude))))
             .Where(m => m.Kilometres <= radiusKilometres)
             .ToList();
     }
@@ -128,19 +138,19 @@ public class AirportReadRepository(ReferenceDataContext context) : IAirportReadR
     {
         if (criteria.AirportCodes is { Count: > 0 })
         {
-            var codes = criteria.AirportCodes.Select(c => c.Trim().ToUpperInvariant()).ToList();
+            var codes = CodeText.Normalise(criteria.AirportCodes);
             query = query.Where(a => codes.Contains(a.Code));
         }
 
         if (criteria.TerritoryCodes is { Count: > 0 })
         {
-            var territoryCodes = criteria.TerritoryCodes.Select(c => c.Trim().ToUpperInvariant()).ToList();
+            var territoryCodes = CodeText.Normalise(criteria.TerritoryCodes);
             query = query.Where(a => territoryCodes.Contains(a.TerritoryCode));
         }
 
         if (criteria.ContinentCodes is { Count: > 0 })
         {
-            var continentCodes = criteria.ContinentCodes.Select(c => c.Trim().ToUpperInvariant()).ToList();
+            var continentCodes = CodeText.Normalise(criteria.ContinentCodes);
             query = query.Where(a => a.Territory.TerritoryContinents.Any(tc => continentCodes.Contains(tc.ContinentCode)));
         }
 
@@ -158,45 +168,39 @@ public class AirportReadRepository(ReferenceDataContext context) : IAirportReadR
         return query;
     }
 
-    // A box that crosses the 180° meridian is tested as its two halves.
     private static IQueryable<AirportDataEntity> InBox(IQueryable<AirportDataEntity> query, GeoBox box)
     {
-        var pieces = box.SplitAtAntimeridian();
-        var (minLatitude, maxLatitude) = (box.MinLatitude, box.MaxLatitude);
-        var (minLongitude1, maxLongitude1) = (pieces[0].MinLongitude, pieces[0].MaxLongitude);
-        var (minLongitude2, maxLongitude2) = pieces.Count > 1
-            ? (pieces[1].MinLongitude, pieces[1].MaxLongitude)
-            : (minLongitude1, maxLongitude1);
+        var bounds = SplitGeoBox.From(box);
 
         return query.Where(a =>
-            a.Latitude >= minLatitude && a.Latitude <= maxLatitude &&
-            ((a.Longitude >= minLongitude1 && a.Longitude <= maxLongitude1) ||
-             (a.Longitude >= minLongitude2 && a.Longitude <= maxLongitude2)));
+            a.Latitude >= bounds.MinLatitude && a.Latitude <= bounds.MaxLatitude &&
+            ((a.Longitude >= bounds.MinLongitude1 && a.Longitude <= bounds.MaxLongitude1) ||
+             (a.Longitude >= bounds.MinLongitude2 && a.Longitude <= bounds.MaxLongitude2)));
     }
 
+    // Code then id last, so airports that tie on every requested key keep a stable order from
+    // page to page.
     private static IOrderedQueryable<AirportDataEntity> Sort(
         IQueryable<AirportDataEntity> query,
-        IReadOnlyList<SortKey<AirportSortField>>? sort)
-    {
-        IOrderedQueryable<AirportDataEntity>? sorted = null;
+        IReadOnlyList<SortKey<AirportSortField>>? sort) =>
+        query.SortBy(query.SortByKeys(sort, SortByKey), a => a.Code, SortDirection.Ascending)
+            .ThenBy(a => a.Id);
 
-        foreach (var key in sort ?? [])
+    private static IOrderedQueryable<AirportDataEntity> SortByKey(
+        IQueryable<AirportDataEntity> query,
+        IOrderedQueryable<AirportDataEntity>? sorted,
+        SortKey<AirportSortField> key) =>
+        key.Field switch
         {
-            sorted = key.Field switch
-            {
-                AirportSortField.Code => query.SortBy(sorted, a => a.Code, key.Direction),
-                AirportSortField.Name => query.SortBy(sorted, a => a.Name, key.Direction),
-                AirportSortField.City => query.SortBy(sorted, a => a.City, key.Direction),
-                AirportSortField.TerritoryCode => query.SortBy(sorted, a => a.TerritoryCode, key.Direction),
-                AirportSortField.TerritoryName => query.SortBy(sorted, a => a.Territory.Name, key.Direction),
-                AirportSortField.Latitude => query.SortBy(sorted, a => a.Latitude, key.Direction),
-                AirportSortField.Longitude => query.SortBy(sorted, a => a.Longitude, key.Direction),
-                _ => throw new ArgumentOutOfRangeException(nameof(sort), key.Field, "Unknown airport sort field."),
-            };
-        }
+            AirportSortField.Code => query.SortBy(sorted, a => a.Code, key.Direction),
+            AirportSortField.Name => query.SortBy(sorted, a => a.Name, key.Direction),
+            AirportSortField.City => query.SortBy(sorted, a => a.City, key.Direction),
+            AirportSortField.TerritoryCode => query.SortBy(sorted, a => a.TerritoryCode, key.Direction),
+            AirportSortField.TerritoryName => query.SortBy(sorted, a => a.Territory.Name, key.Direction),
+            AirportSortField.Latitude => query.SortBy(sorted, a => a.Latitude, key.Direction),
+            AirportSortField.Longitude => query.SortBy(sorted, a => a.Longitude, key.Direction),
+            _ => throw new ArgumentOutOfRangeException(nameof(key), key.Field, "Unknown airport sort field."),
+        };
 
-        // Code then id last, so airports that tie on every requested key keep a stable order
-        // from page to page.
-        return query.SortBy(sorted, a => a.Code, SortDirection.Ascending).ThenBy(a => a.Id);
-    }
+    private sealed record AirportDistance(AirportDto Airport, double Kilometres);
 }
