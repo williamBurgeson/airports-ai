@@ -12,8 +12,38 @@ answer with a grid of results.
 - **Back end:** one ASP.NET Core app on Render (free tier), with three roles:
   - `POST /ask`: the host. Runs the agent loop between the model and the tools.
   - `/mcp`: the MCP server. Offers the airport tools to any AI host.
-  - `GET /airports...`: a plain REST API over the same airport logic.
+  - `GET /airports...`: a plain REST API, the only part that reads the airport data.
 - **Model:** Gemini free tier.
+
+The MCP server calls the REST API over HTTP, as it would call an existing API in a real
+product.
+
+## Permissions (planned)
+
+The REST API is the only place permissions are decided. The MCP server acts on the user's
+behalf, so the AI can never see more than the user could.
+
+- **Validation** uses standard ASP.NET Core JWT bearer authentication on the REST API.
+- **Issuing** uses a demo issuer, `POST /demo/token`, standing in for an SSO provider. It
+  authenticates nobody. The chat page has a "sign in as" dropdown, for example:
+  - Alice: sees all airports;
+  - Bob: Europe only;
+  - Anonymous: no token, so the API refuses.
+- **No token passthrough.** In production the MCP server would exchange the token it was
+  given for one issued for the API (OAuth token exchange), rather than forwarding the user's
+  own token. Tokens never go to the model.
+
+## Build order
+
+Built from the back:
+
+1. Airport logic and its tests.
+2. REST API.
+3. MCP server, calling the REST API.
+4. `/ask` host with Gemini.
+5. Demo token issuer and permissions.
+6. Blazor chat page on GitHub Pages.
+7. CI/CD.
 
 ## Run locally
 
