@@ -1,5 +1,6 @@
 using AirportsAi.Api.AiCheck;
 using AirportsAi.Api.RateLimiting;
+using AirportsAi.Application;
 using AirportsAi.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +13,7 @@ if (!string.IsNullOrEmpty(port))
 }
 
 builder.Services
+    .AddApplication()
     .AddInfrastructure(builder.Configuration)
     .AddGeminiRateLimiting();
 
