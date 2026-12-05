@@ -34,6 +34,22 @@ layers may reference which.
 Each project has a test project under `test/`. Package versions are managed centrally in
 `Directory.Packages.props`.
 
+## Data
+
+- **Source:** airports, territories and continents from three JSON files, embedded in
+  `AirportsAi.Infrastructure`.
+- **Store:** EF Core on an in-memory SQLite database. At startup the schema is built from the
+  model with `EnsureCreated()` and filled from the JSON, so bad data stops the app before it
+  serves a request. Nothing is written to disk; the data is rebuilt on every start.
+- **No migrations yet.** Migrations change a database that already holds data; this one is new
+  on every start. They come with a persistent database, generated for its provider.
+- **Read repositories** return DTOs. Filtering, sorting and paging run in the database, so only
+  the requested page is loaded. Searches by distance narrow the airports to a box around the
+  centre in the database, then work out exact distances in memory on what is left.
+- **Name searches** ignore case and accents, using search columns filled when the data is loaded.
+- **Known data quirk:** 14 airport codes are shared by two different airports in the source
+  data, so looking up a code can return two airports.
+
 ## Permissions (planned)
 
 The REST API is the only place permissions are decided. The MCP server acts on the user's

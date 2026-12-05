@@ -13,6 +13,7 @@ public class TerritoryDataEntityConfiguration : IEntityTypeConfiguration<Territo
 
         builder.Property(t => t.Code).HasMaxLength(2);
         builder.Property(t => t.Name).HasMaxLength(100).IsRequired();
+        builder.Property(t => t.SearchName).HasMaxLength(100).IsRequired();
         builder.Property(t => t.ParentTerritoryCode).HasMaxLength(2);
 
         builder.HasOne(t => t.ParentTerritory)

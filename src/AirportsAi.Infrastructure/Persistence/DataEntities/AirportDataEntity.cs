@@ -13,6 +13,11 @@ public class AirportDataEntity
 
     public required string TerritoryCode { get; set; }
 
+    /// <summary>
+    /// The name and city lower-cased without accents, for name searches.
+    /// </summary>
+    public required string SearchName { get; set; }
+
     public double Latitude { get; set; }
 
     public double Longitude { get; set; }

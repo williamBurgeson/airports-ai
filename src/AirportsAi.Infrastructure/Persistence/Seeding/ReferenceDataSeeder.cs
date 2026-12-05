@@ -36,6 +36,7 @@ public static class ReferenceDataSeeder
         {
             Code = t.Code,
             Name = t.Name,
+            SearchName = SearchText.Normalise(t.Name),
             ParentTerritoryCode = t.ParentTerritory,
         }));
 
@@ -50,6 +51,7 @@ public static class ReferenceDataSeeder
             Code = a.Code,
             Name = a.Name,
             City = a.City,
+            SearchName = SearchText.Normalise($"{a.Name} {a.City}"),
             TerritoryCode = a.Country,
             Latitude = a.LatDecimal,
             Longitude = a.LonDecimal,

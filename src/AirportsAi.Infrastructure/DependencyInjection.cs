@@ -1,4 +1,6 @@
+using AirportsAi.Application.ReadRepositories;
 using AirportsAi.Infrastructure.Persistence;
+using AirportsAi.Infrastructure.Persistence.ReadRepositories;
 using AirportsAi.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -20,6 +22,10 @@ public static class DependencyInjection
 
         services.AddSingleton(_ => new ReferenceDataKeepAliveConnection(connectionString));
         services.AddDbContext<ReferenceDataContext>(options => options.UseSqlite(connectionString));
+
+        services.AddScoped<IAirportReadRepository, AirportReadRepository>();
+        services.AddScoped<ITerritoryReadRepository, TerritoryReadRepository>();
+        services.AddScoped<IContinentReadRepository, ContinentReadRepository>();
 
         return services;
     }

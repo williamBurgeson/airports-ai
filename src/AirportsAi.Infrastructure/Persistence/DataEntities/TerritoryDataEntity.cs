@@ -10,6 +10,11 @@ public class TerritoryDataEntity
 
     public required string Name { get; set; }
 
+    /// <summary>
+    /// The name lower-cased without accents, for name searches.
+    /// </summary>
+    public required string SearchName { get; set; }
+
     public string? ParentTerritoryCode { get; set; }
 
     public TerritoryDataEntity? ParentTerritory { get; set; }

@@ -37,5 +37,12 @@ public sealed class ReferenceDataFixture : IDisposable
         return query(scope.ServiceProvider.GetRequiredService<ReferenceDataContext>());
     }
 
+    public async Task<TResult> UseAsync<TService, TResult>(Func<TService, Task<TResult>> use)
+        where TService : notnull
+    {
+        using var scope = _services.CreateScope();
+        return await use(scope.ServiceProvider.GetRequiredService<TService>());
+    }
+
     public void Dispose() => _services.Dispose();
 }
