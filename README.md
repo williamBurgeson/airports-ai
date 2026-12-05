@@ -47,6 +47,13 @@ Each project has a test project under `test/`. Package versions are managed cent
   the requested page is loaded. Searches by distance narrow the airports to a box around the
   centre in the database, then work out exact distances in memory on what is left.
 - **Name searches** ignore case and accents, using search columns filled when the data is loaded.
+- **Seeing the SQL:** off by default.
+  - In the app, set the log level of `Microsoft.EntityFrameworkCore.Database.Command` to
+    `Information`, in `appsettings` or as the environment variable
+    `Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command`. Startup then logs the
+    seeding inserts too.
+  - In the repository tests, set the environment variable `AIRPORTSAI_LOG_SQL` to `true`; each
+    test's SQL appears in its own output.
 - **Known data quirk:** 14 airport codes are shared by two different airports in the source
   data, so looking up a code can return two airports.
 
