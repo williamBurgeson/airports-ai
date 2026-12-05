@@ -7,6 +7,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Persistence\ReferenceData\*.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AirportsAi.Application\AirportsAi.Application.csproj" />
     <ProjectReference Include="..\AirportsAi.Domain\AirportsAi.Domain.csproj" />
   </ItemGroup>
