@@ -26,7 +26,22 @@ public class OpenApiTests(AirportsAiApiFactory api) : IClassFixture<AirportsAiAp
         (await (await api.GetAsync("/openapi/v1.json")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
             .Should().Contain("\"nauticalMiles\"");
 
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/health")]
+    [InlineData("/ai-check")]
+    public async Task The_Document_Leaves_Out_Endpoints_That_Are_Not_The_Api(string path) =>
+        (await (await api.GetAsync("/openapi/v1.json")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
+            .Should().NotContain($"\"{path}\":");
+
     [Fact]
-    public async Task The_Browsable_Reference_Is_Served() =>
-        (await api.GetAsync("/scalar")).IsSuccessStatusCode.Should().BeTrue();
+    public async Task The_Document_Explains_Why_It_Is_Public() =>
+        (await (await api.GetAsync("/openapi/v1.json")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
+            .Should().Contain("This is a portfolio");
+
+    [Theory]
+    [InlineData("/scalar")]
+    [InlineData("/swagger")]
+    public async Task The_Browsable_Reference_Is_Served(string path) =>
+        (await api.GetAsync(path)).IsSuccessStatusCode.Should().BeTrue();
 }

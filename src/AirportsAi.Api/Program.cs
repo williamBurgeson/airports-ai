@@ -24,11 +24,15 @@ var app = builder.Build();
 app.Services.InitialiseReferenceData();
 
 app.UseRateLimiter();
+app.UsePresentationSwaggerUi();
 
-app.MapGet("/", () => "Airports AI server. The REST API is described at /scalar; the AI chat endpoint is coming soon.");
+// Kept out of the OpenAPI document, which describes the API itself.
+app.MapGet("/", () => "Airports AI server. The REST API is described at /swagger and /scalar; the AI chat endpoint is coming soon.")
+    .ExcludeFromDescription();
 
 // The front end calls this on page load to wake the server from sleep.
-app.MapGet("/health", () => Results.Ok("ok"));
+app.MapGet("/health", () => Results.Ok("ok"))
+    .ExcludeFromDescription();
 
 app.MapAiCheck();
 app.MapPresentation();

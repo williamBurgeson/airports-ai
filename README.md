@@ -75,7 +75,8 @@ Each project has a test project under `test/`. Package versions are managed cent
 ## REST API
 
 Controllers in `AirportsAi.Presentation`, each sending a query through MediatR. The OpenAPI
-document is at `/openapi/v1.json` and a browsable reference at `/scalar`.
+document is at `/openapi/v1.json`, with two browsable references reading it: Swagger UI at
+`/swagger` and Scalar at `/scalar`.
 
 | Route | Returns |
 |---|---|
