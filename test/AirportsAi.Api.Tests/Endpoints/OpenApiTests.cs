@@ -39,6 +39,18 @@ public class OpenApiTests(AirportsAiApiFactory api) : IClassFixture<AirportsAiAp
         (await (await api.GetAsync("/openapi/v1.json")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
             .Should().Contain("This is a portfolio");
 
+    [Fact]
+    public async Task The_Document_Uses_The_Scheme_The_Proxy_Says_The_Request_Arrived_With()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/openapi/v1.json");
+        request.Headers.Add("X-Forwarded-Proto", "https");
+
+        using var response = await api.CreateClient().SendAsync(request, TestContext.Current.CancellationToken);
+        var document = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        document.Should().Contain("\"url\": \"https://", "Render ends HTTPS at its proxy and says so in X-Forwarded-Proto");
+    }
+
     [Theory]
     [InlineData("/scalar")]
     [InlineData("/swagger")]
