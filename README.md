@@ -57,6 +57,21 @@ Each project has a test project under `test/`. Package versions are managed cent
 - **Known data quirk:** 14 airport codes are shared by two different airports in the source
   data, so looking up a code can return two airports.
 
+## Queries
+
+- **One MediatR query per read operation**, in `AirportsAi.Application/Queries`, each with its
+  handler and a FluentValidation validator.
+- **Validation runs before every handler**, as a MediatR pipeline behaviour. A request that fails
+  never reaches the repository.
+- **Handlers return FluentResults `Result<T>`** rather than throwing for expected failures,
+  such as a `ValidationError` listing each problem against its property.
+- **Looking up an unknown code is not an error.** It succeeds with an empty list (airports) or
+  null (territories, continents); each caller decides what absence means, for example a 404 from
+  the REST API. `NotFoundError` is kept for cases where something must exist.
+- **MediatR licence:** MediatR 15 needs a licence key (the community licence is free). Put it in
+  user secrets as `MediatR:LicenseKey`, or in the environment variable `MediatR__LicenseKey` or
+  `MEDIATR_LICENSE_KEY`. Without one it still runs, but logs a licence warning.
+
 ## Permissions (planned)
 
 The REST API is the only place permissions are decided. The MCP server acts on the user's
