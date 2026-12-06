@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net.Http.Headers;
-using System.Text.Json;
 using AirportsAi.Presentation.Mcp;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
@@ -37,10 +36,13 @@ public sealed class AiHost(
             new(ChatRole.User, request.Question),
         ];
 
+        List<AskToolCall> calls = [];
         var response = await modelWithTools.GetResponseAsync(
-            messages, new ChatOptions { Tools = [.. tools] }, cancellationToken);
+            messages,
+            new ChatOptions { Tools = [.. tools.Select(tool => new RecordingMcpTool(tool, calls))] },
+            cancellationToken);
 
-        return new AskResponse(response.Text, ToolCalls(response.Messages));
+        return new AskResponse(response.Text, calls);
     }
 
     private async Task<McpClient> ConnectToMcpServerAsync(string? authorization, CancellationToken cancellationToken)
@@ -79,51 +81,5 @@ public sealed class AiHost(
             {where}
             Today is {timeProvider.GetUtcNow():yyyy-MM-dd} (UTC).
             """;
-    }
-
-    // Pairs each call the model made with its result, in the order they happened.
-    private static List<AskToolCall> ToolCalls(IEnumerable<ChatMessage> messages)
-    {
-        var contents = messages.SelectMany(m => m.Contents).ToList();
-        var results = contents.OfType<FunctionResultContent>().ToDictionary(r => r.CallId);
-
-        return contents.OfType<FunctionCallContent>()
-            .Select(call =>
-            {
-                var (isError, result) = results.TryGetValue(call.CallId, out var found)
-                    ? ReadResult(found)
-                    : (true, JsonSerializer.SerializeToElement("The tool was not run."));
-                return new AskToolCall(call.Name, JsonSerializer.SerializeToElement(call.Arguments), isError, result);
-            })
-            .ToList();
-    }
-
-    // An MCP tool result carries its data as text; when that text is JSON it is returned as JSON.
-    private static (bool IsError, JsonElement Result) ReadResult(FunctionResultContent found)
-    {
-        if (found.Exception is not null)
-        {
-            return (true, JsonSerializer.SerializeToElement(found.Exception.Message));
-        }
-
-        var result = found.Result is JsonElement element ? element : JsonSerializer.SerializeToElement(found.Result);
-        if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("content", out var content))
-        {
-            return (false, result);
-        }
-
-        var isError = result.TryGetProperty("isError", out var flag) && flag.ValueKind == JsonValueKind.True;
-        var text = string.Concat(content.EnumerateArray()
-            .Where(block => block.TryGetProperty("text", out _))
-            .Select(block => block.GetProperty("text").GetString()));
-
-        try
-        {
-            return (isError, JsonDocument.Parse(text).RootElement.Clone());
-        }
-        catch (JsonException)
-        {
-            return (isError, JsonSerializer.SerializeToElement(text));
-        }
     }
 }
