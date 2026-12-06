@@ -39,6 +39,9 @@ app.UseForwardedHeaders();
 
 app.Services.InitialiseReferenceData();
 
+// Before authentication, so a browser's preflight check is answered without a token.
+app.UseCors();
+
 app.UseAuthentication();
 
 // After the forwarded headers, so limits are counted per real client address, not per proxy.

@@ -29,6 +29,11 @@ public sealed class AirportsAiApiFactory : WebApplicationFactory<Program>
     public const string Bob = "bob";
 
     /// <summary>
+    /// Where the web app is served from, which the API lets browsers call it from.
+    /// </summary>
+    public const string WebAppOrigin = "https://web-app.test";
+
+    /// <summary>
     /// Tokens for the REST API and /api/ask.
     /// </summary>
     public const string ApiAudience = "api";
@@ -60,6 +65,7 @@ public sealed class AirportsAiApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Ask:QuestionsPerMinute", "1000");
         builder.UseSetting("Ask:QuestionsPerDay", "1000");
         builder.UseSetting("Ask:DeadlineSeconds", "90");
+        builder.UseSetting("Cors:AllowedOrigins:0", WebAppOrigin);
 
         // The MCP tools call the REST API, and the AI host calls the MCP server, over HTTP; in the
         // test host that HTTP goes to the in-memory server rather than a network port. The server is

@@ -3,6 +3,8 @@
     "path": "AirportsAi.slnx",
     "projects": [
       "src\\AirportsAi.Api\\AirportsAi.Api.csproj",
+      "src\\AirportsAi.App.Components\\AirportsAi.App.Components.csproj",
+      "src\\AirportsAi.App.Web\\AirportsAi.App.Web.csproj",
       "src\\AirportsAi.Application\\AirportsAi.Application.csproj",
       "src\\AirportsAi.Client\\AirportsAi.Client.csproj",
       "src\\AirportsAi.Contracts\\AirportsAi.Contracts.csproj",

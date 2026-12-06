@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using AirportsAi.Presentation.Ask;
 using AirportsAi.Presentation.Auth;
+using AirportsAi.Presentation.Cors;
 using AirportsAi.Presentation.Mcp;
 using AirportsAi.Presentation.OpenApi;
 using Microsoft.AspNetCore.Builder;
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.Configure<DebuggingOptions>(configuration.GetSection(DebuggingOptions.SectionName));
 
         services.AddAirportsOpenApi();
+        services.AddWebAppCors(configuration);
         services.AddDemoAuth(configuration);
         services.AddAirportsMcpServer(configuration);
         services.AddAiHost(configuration);

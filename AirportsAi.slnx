@@ -13,6 +13,7 @@
     <Project Path="src/AirportsAi.App.Components/AirportsAi.App.Components.csproj" />
     <Project Path="src/AirportsAi.App.Hybrid/AirportsAi.App.Hybrid.csproj" />
     <Project Path="src/AirportsAi.App.Maui/AirportsAi.App.Maui.csproj" />
+    <Project Path="src/AirportsAi.App.Web/AirportsAi.App.Web.csproj" />
   </Folder>
   <Folder Name="/src/client/">
     <Project Path="src/AirportsAi.Client/AirportsAi.Client.csproj" />
