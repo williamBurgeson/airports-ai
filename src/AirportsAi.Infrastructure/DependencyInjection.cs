@@ -1,4 +1,5 @@
 using AirportsAi.Application.ReadRepositories;
+using AirportsAi.Infrastructure.Ai;
 using AirportsAi.Infrastructure.Persistence;
 using AirportsAi.Infrastructure.Persistence.ReadRepositories;
 using AirportsAi.Infrastructure.Persistence.Seeding;
@@ -26,6 +27,8 @@ public static class DependencyInjection
         services.AddScoped<IAirportReadRepository, AirportReadRepository>();
         services.AddScoped<ITerritoryReadRepository, TerritoryReadRepository>();
         services.AddScoped<IContinentReadRepository, ContinentReadRepository>();
+
+        services.AddAiModel(configuration);
 
         return services;
     }

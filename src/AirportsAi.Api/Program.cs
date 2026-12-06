@@ -39,13 +39,15 @@ app.UseForwardedHeaders();
 
 app.Services.InitialiseReferenceData();
 
-app.UseRateLimiter();
 app.UseAuthentication();
+
+// After the forwarded headers, so limits are counted per real client address, not per proxy.
+app.UseRateLimiter();
 app.UseAuthorization();
 app.UsePresentationSwaggerUi();
 
 // Kept out of the OpenAPI document, which describes the API itself.
-app.MapGet("/", () => "Airports AI server. The REST API is described at /swagger and /scalar; the AI chat endpoint is coming soon.")
+app.MapGet("/", () => "Airports AI server. The REST API is described at /swagger and /scalar; questions in plain English go to POST /api/ask.")
     .ExcludeFromDescription();
 
 // The front end calls this on page load to wake the server from sleep.

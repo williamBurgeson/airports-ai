@@ -1,3 +1,5 @@
+using System.Text.Json;
+using AirportsAi.Presentation.Requests;
 using AwesomeAssertions;
 
 namespace AirportsAi.Api.Tests.Endpoints;
@@ -39,6 +41,25 @@ public class OpenApiTests(AirportsAiApiFactory api) : IClassFixture<AirportsAiAp
     public async Task The_Document_Explains_Why_It_Is_Public() =>
         (await (await api.GetAsync("/openapi/v1.json")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
             .Should().Contain("This is a portfolio");
+
+    [Fact]
+    public async Task The_Document_Warns_That_Asking_Uses_A_Shared_Free_Allowance() =>
+        (await (await api.GetAsync("/openapi/v1.json")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
+            .Should().Contain("small free daily allowance");
+
+    [Fact]
+    public async Task The_Token_Requests_Example_Works_As_It_Stands()
+    {
+        using var document = JsonDocument.Parse(
+            await (await api.GetAsync("/openapi/v1.json")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+
+        var example = document.RootElement.GetProperty("components").GetProperty("schemas")
+            .GetProperty(nameof(DemoTokenRequest)).GetProperty("examples")[0];
+
+        example.EnumerateObject().Select(p => p.Name).Should().Equal(["user"], "Swagger UI pre-fills the body with it, and a sample audience would be refused");
+        example.GetProperty("user").GetString().Should().Be(AirportsAiApiFactory.Alice);
+        (await api.RequestTokenAsync(example.GetProperty("user").GetString()!)).IsSuccessStatusCode.Should().BeTrue();
+    }
 
     [Fact]
     public async Task The_Document_Uses_The_Scheme_The_Proxy_Says_The_Request_Arrived_With()

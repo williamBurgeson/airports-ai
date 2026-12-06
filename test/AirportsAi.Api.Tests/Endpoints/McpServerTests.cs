@@ -9,8 +9,9 @@ using ModelContextProtocol.Protocol;
 namespace AirportsAi.Api.Tests.Endpoints;
 
 /// <summary>
-/// The MCP server as an AI host sees it: a real MCP client connecting over HTTP with a user's token,
-/// listing and calling the tools, which in turn call the REST API.
+/// The MCP server as an AI host sees it: a real MCP client connecting over HTTP with a user's token
+/// for the MCP server, listing and calling the tools, which call the REST API with a token made by
+/// exchange. The REST API refuses MCP tokens, so every successful tool call here proves the exchange.
 /// </summary>
 public class McpServerTests(AirportsAiApiFactory api) : IClassFixture<AirportsAiApiFactory>
 {
@@ -25,6 +26,19 @@ public class McpServerTests(AirportsAiApiFactory api) : IClassFixture<AirportsAi
         using var response = await client.PostAsync("/mcp", content, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task The_Server_Refuses_A_Token_For_The_Rest_Api()
+    {
+        using var content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", Encoding.UTF8, "application/json");
+        var client = await api.ClientForAsync(AirportsAiApiFactory.Alice, AirportsAiApiFactory.ApiAudience);
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/event-stream");
+
+        using var response = await client.PostAsync("/mcp", content, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, "a token for the REST API is not a token for the MCP server");
     }
 
     [Fact]
@@ -63,6 +77,19 @@ public class McpServerTests(AirportsAiApiFactory api) : IClassFixture<AirportsAi
         nearest.GetProperty("airport").GetProperty("code").GetString().Should().Be("LCY");
         nearest.GetProperty("distance").GetDouble().Should().BeApproximately(7.82, 0.01);
         page.GetProperty("totalCount").GetInt32().Should().Be(15);
+    }
+
+    [Fact]
+    public async Task Tool_Results_Name_Enum_Values_As_The_Rest_Api_Does()
+    {
+        var page = await CallAsync("airports_near", new()
+        {
+            ["point"] = Json(new { latitude = 51.5074, longitude = -0.1278 }),
+            ["unit"] = "nauticalMiles",
+            ["maxResults"] = 1,
+        });
+
+        page.GetProperty("items")[0].GetProperty("unit").GetString().Should().Be("nauticalMiles");
     }
 
     [Fact]
@@ -156,7 +183,7 @@ public class McpServerTests(AirportsAiApiFactory api) : IClassFixture<AirportsAi
 
     private async Task<McpClient> ConnectAsync(string user = AirportsAiApiFactory.Alice)
     {
-        var httpClient = await api.ClientForAsync(user);
+        var httpClient = await api.ClientForAsync(user, AirportsAiApiFactory.McpAudience);
         var transport = new HttpClientTransport(
             new HttpClientTransportOptions
             {
