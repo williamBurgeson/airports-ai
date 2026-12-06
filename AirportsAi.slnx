@@ -9,6 +9,9 @@
   <Folder Name="/src/api/">
     <Project Path="src/AirportsAi.Api/AirportsAi.Api.csproj" />
   </Folder>
+  <Folder Name="/src/client/">
+    <Project Path="src/AirportsAi.Client/AirportsAi.Client.csproj" />
+  </Folder>
   <Folder Name="/src/contracts/">
     <Project Path="src/AirportsAi.Contracts/AirportsAi.Contracts.csproj" />
   </Folder>
@@ -28,6 +31,7 @@
     <Project Path="test/AirportsAi.Api.Tests/AirportsAi.Api.Tests.csproj" />
     <Project Path="test/AirportsAi.Application.Tests/AirportsAi.Application.Tests.csproj" />
     <Project Path="test/AirportsAi.Architecture.Tests/AirportsAi.Architecture.Tests.csproj" />
+    <Project Path="test/AirportsAi.Client.Tests/AirportsAi.Client.Tests.csproj" />
     <Project Path="test/AirportsAi.Domain.Tests/AirportsAi.Domain.Tests.csproj" />
     <Project Path="test/AirportsAi.Infrastructure.Tests/AirportsAi.Infrastructure.Tests.csproj" />
     <Project Path="test/AirportsAi.Presentation.Tests/AirportsAi.Presentation.Tests.csproj" />

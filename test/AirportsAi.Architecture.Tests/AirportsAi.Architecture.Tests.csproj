@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\AirportsAi.Api\AirportsAi.Api.csproj" />
     <ProjectReference Include="..\..\src\AirportsAi.Application\AirportsAi.Application.csproj" />
+    <ProjectReference Include="..\..\src\AirportsAi.Client\AirportsAi.Client.csproj" />
     <ProjectReference Include="..\..\src\AirportsAi.Contracts\AirportsAi.Contracts.csproj" />
     <ProjectReference Include="..\..\src\AirportsAi.Domain\AirportsAi.Domain.csproj" />
     <ProjectReference Include="..\..\src\AirportsAi.Infrastructure\AirportsAi.Infrastructure.csproj" />
