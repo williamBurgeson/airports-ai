@@ -111,7 +111,7 @@ public class GuardedChatClientTests
         var call = () => new GuardedChatClient(model, budget, ThreeTries)
             .GetResponseAsync("hello", cancellationToken: TestContext.Current.CancellationToken);
 
-        await call.Should().ThrowAsync<AiUnavailableException>();
+        (await call.Should().ThrowAsync<AiUnavailableException>()).Which.IsOverLimit.Should().BeTrue();
         model.Calls.Should().Be(1);
         budget.TryTake().Should().BeFalse("Google's day is over, so ours is too");
     }
@@ -128,6 +128,37 @@ public class GuardedChatClientTests
 
         response.Text.Should().Be("ok");
         model.Calls.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task A_Model_With_A_Fallback_Hands_Over_A_Short_Refusal_Instead_Of_Waiting()
+    {
+        var model = new ScriptedModel(
+            _ => throw new ClientError(QuotaRefusalTests.PerMinuteLimitMessage("0.05s"), 429, "RESOURCE_EXHAUSTED", null!),
+            Answer);
+        var settings = ThreeTries with { MaxPause = TimeSpan.FromSeconds(1), WaitOutShortRefusals = false };
+
+        var call = () => Guarded(model, settings: settings).GetResponseAsync("hello", cancellationToken: TestContext.Current.CancellationToken);
+
+        (await call.Should().ThrowAsync<AiUnavailableException>()).Which.IsOverLimit.Should().BeTrue();
+        model.Calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_Spent_Budget_Is_Over_A_Limit()
+    {
+        var call = () => Guarded(new ScriptedModel(Answer), budget: 0)
+            .GetResponseAsync("hello", cancellationToken: TestContext.Current.CancellationToken);
+
+        (await call.Should().ThrowAsync<AiUnavailableException>()).Which.IsOverLimit.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_Busy_Model_Is_Not_Over_A_Limit()
+    {
+        var call = () => Guarded(new ScriptedModel(Busy, Busy, Busy)).GetResponseAsync("hello", cancellationToken: TestContext.Current.CancellationToken);
+
+        (await call.Should().ThrowAsync<AiUnavailableException>()).Which.IsOverLimit.Should().BeFalse("another model's limits would not help");
     }
 
     [Fact]

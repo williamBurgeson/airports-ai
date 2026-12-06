@@ -35,7 +35,8 @@ public sealed class GuardedChatClient(
             if (!budget.TryTake())
             {
                 throw new AiUnavailableException(
-                    "Today's allowance of free AI calls has been used up. Please try again tomorrow.");
+                    "Today's allowance of free AI calls has been used up. Please try again tomorrow.",
+                    isOverLimit: true);
             }
 
             progress?.AskingModel(attempt, _settings.Attempts);
@@ -65,12 +66,14 @@ public sealed class GuardedChatClient(
                 var giveUp = attempt >= _settings.Attempts
                     || !(timedOut || IsRetryable(ex))
                     || refusal is { IsDailyLimit: true }
-                    || refusal?.RetryAfter > _settings.MaxPause;
+                    || refusal?.RetryAfter > _settings.MaxPause
+                    || (refusal is not null && !_settings.WaitOutShortRefusals);
                 if (giveUp)
                 {
                     throw new AiUnavailableException(
                         attempt > 1 ? $"{reason} (tried {attempt} times)" : reason,
-                        ex);
+                        ex,
+                        isOverLimit: refusal is not null);
                 }
 
                 var pause = _settings.PauseBefore(attempt);

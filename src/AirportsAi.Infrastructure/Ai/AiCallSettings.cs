@@ -50,6 +50,12 @@ public sealed record AiCallSettings(
         TimeSpan.FromSeconds(DefaultJitterSeconds));
 
     /// <summary>
+    /// Whether to wait out a short per-minute refusal and try again. True for the last or only
+    /// model; false for one that another model can stand in for, which then answers at once.
+    /// </summary>
+    public bool WaitOutShortRefusals { get; init; } = true;
+
+    /// <summary>
     /// The pause before the given retry, counting the first retry as 1.
     /// </summary>
     public TimeSpan PauseBefore(int retry)
