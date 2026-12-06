@@ -125,6 +125,8 @@ public sealed class AiHost(
             do not repeat a search from a slightly different point or with slightly different settings.
             The app shows the full results of your tool calls in a table beside your answer, so keep the
             answer short: name the few most relevant airports and say how many there are in all.
+            Format answers with light Markdown only: bold, italics and short bullet or numbered lists.
+            No headings, tables or code blocks; the app shows the full results in its own table.
             {where}
             Today is {timeProvider.GetUtcNow():yyyy-MM-dd} (UTC).
             """;

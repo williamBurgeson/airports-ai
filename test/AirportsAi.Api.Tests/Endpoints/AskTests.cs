@@ -77,6 +77,17 @@ public class AskTests(AirportsAiApiFactory api) : IClassFixture<AirportsAiApiFac
     }
 
     [Fact]
+    public async Task Tells_The_Model_To_Keep_Its_Formatting_Light()
+    {
+        UseScript(_ => new ChatResponse(new ChatMessage(ChatRole.Assistant, "Noted.")));
+
+        await AskAsync(new AskRequest("Airports in Finland?"));
+
+        SystemMessage().Should().Contain("light Markdown only")
+            .And.Contain("No headings, tables or code blocks");
+    }
+
+    [Fact]
     public async Task Tells_The_Model_When_The_User_Has_Not_Shared_A_Location()
     {
         UseScript(_ => new ChatResponse(new ChatMessage(ChatRole.Assistant, "Noted.")));

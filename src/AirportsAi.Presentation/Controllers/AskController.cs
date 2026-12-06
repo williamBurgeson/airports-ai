@@ -30,8 +30,8 @@ public sealed class AskController(AiHost host, ILogger<AskController> logger) : 
     [Produces("application/json")]
     [EndpointSummary("Ask a question about airports in plain English")]
     [EndpointDescription(
-        "An AI model answers using the MCP tools, acting as you, and the response holds its answer and the " +
-        "data from each tool it called. " + AllowanceNote + " Once the day's allowance is used up, or if the " +
+        "An AI model answers using the MCP tools, acting as you, and the response holds its answer, in light " +
+        "Markdown (bold, italics and short lists), and the data from each tool it called. " + AllowanceNote + " Once the day's allowance is used up, or if the " +
         "free model is busy, the answer is 503.")]
     [EnableRateLimiting(AskOptions.RateLimitPolicy)]
     [ProducesResponseType<AskResponse>(StatusCodes.Status200OK)]

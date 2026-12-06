@@ -171,7 +171,8 @@ The app's own AI host. It needs a token like the rest of the API.
 3. The model asks for tool calls; the host runs them on the MCP server, which calls the REST API,
    and sends the results back. This repeats, up to five rounds, until the model answers.
 4. The response holds the model's short answer and every tool call with the data it returned, so
-   a page can show the full results as a table:
+   a page can show the full results as a table. The answer is light Markdown (bold, italics and
+   short lists, never headings or tables), which the app renders natively:
 
 ```json
 { "answer": "There are 15 within 30 miles; the nearest is London City.",
