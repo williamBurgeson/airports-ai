@@ -56,7 +56,8 @@ public class OpenApiTests(AirportsAiApiFactory api) : IClassFixture<AirportsAiAp
         var example = document.RootElement.GetProperty("components").GetProperty("schemas")
             .GetProperty(nameof(DemoTokenRequest)).GetProperty("examples")[0];
 
-        example.GetRawText().Should().Be("""{"user":"alice"}""", "Swagger UI pre-fills the body with it, and a sample audience would be refused");
+        example.EnumerateObject().Select(p => p.Name).Should().Equal(["user"], "Swagger UI pre-fills the body with it, and a sample audience would be refused");
+        example.GetProperty("user").GetString().Should().Be(AirportsAiApiFactory.Alice);
         (await api.RequestTokenAsync(example.GetProperty("user").GetString()!)).IsSuccessStatusCode.Should().BeTrue();
     }
 
