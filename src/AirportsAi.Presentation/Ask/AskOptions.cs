@@ -26,4 +26,10 @@ public sealed class AskOptions
     /// Rounds of tool calls allowed for one question before the model must answer.
     /// </summary>
     public int MaxToolRounds { get; init; } = 5;
+
+    /// <summary>
+    /// Seconds a question may take in all, tool calls and retries included, before the answer is
+    /// 503. Raise it locally to step through a question in the debugger.
+    /// </summary>
+    public int DeadlineSeconds { get; init; } = 90;
 }

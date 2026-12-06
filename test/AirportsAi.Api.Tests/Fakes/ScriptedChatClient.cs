@@ -16,6 +16,11 @@ public sealed class ScriptedChatClient : IChatClient
     public IReadOnlyList<(List<ChatMessage> Messages, ChatOptions? Options)> Calls => _calls;
 
     /// <summary>
+    /// How long the model takes to answer, as a slow model would.
+    /// </summary>
+    public TimeSpan Delay { get; set; }
+
+    /// <summary>
     /// A model that calls one tool, then answers once it has the tool's result.
     /// </summary>
     public static Func<IReadOnlyList<ChatMessage>, ChatResponse> CallThenAnswer(
@@ -24,7 +29,7 @@ public sealed class ScriptedChatClient : IChatClient
             ? new ChatResponse(new ChatMessage(ChatRole.Assistant, answer))
             : new ChatResponse(new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call-1", tool, arguments)]));
 
-    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         var sent = messages.ToList();
         lock (_calls)
@@ -32,7 +37,8 @@ public sealed class ScriptedChatClient : IChatClient
             _calls.Add((sent, options));
         }
 
-        return Task.FromResult(Script(sent));
+        await Task.Delay(Delay, cancellationToken);
+        return Script(sent);
     }
 
     public void Reset()
@@ -41,6 +47,8 @@ public sealed class ScriptedChatClient : IChatClient
         {
             _calls.Clear();
         }
+
+        Delay = TimeSpan.Zero;
     }
 
     public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>

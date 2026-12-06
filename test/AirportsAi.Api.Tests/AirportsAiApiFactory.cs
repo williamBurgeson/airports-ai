@@ -8,6 +8,7 @@ using AirportsAi.Presentation.Ask;
 using AirportsAi.Presentation.Mcp;
 using AirportsAi.Presentation.Responses;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.AI;
@@ -58,16 +59,21 @@ public sealed class AirportsAiApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Mcp:ApiBaseUrl", "http://localhost/");
         builder.UseSetting("Ask:QuestionsPerMinute", "1000");
         builder.UseSetting("Ask:QuestionsPerDay", "1000");
+        builder.UseSetting("Ask:DeadlineSeconds", "90");
 
         // The MCP tools call the REST API, and the AI host calls the MCP server, over HTTP; in the
-        // test host that HTTP goes to the in-memory server rather than a network port.
+        // test host that HTTP goes to the in-memory server rather than a network port. The server is
+        // the one this app runs on, so a copy made with WithWebHostBuilder calls itself.
         builder.ConfigureTestServices(services =>
         {
-            services.AddHttpClient<AirportsApiClient>().ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
-            services.AddHttpClient(AiHost.McpHttpClientName).ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
+            services.AddHttpClient<AirportsApiClient>().ConfigurePrimaryHttpMessageHandler(InMemoryServer);
+            services.AddHttpClient(AiHost.McpHttpClientName).ConfigurePrimaryHttpMessageHandler(InMemoryServer);
             services.AddSingleton<IChatClient>(Model);
         });
     }
+
+    private static HttpMessageHandler InMemoryServer(IServiceProvider services) =>
+        ((TestServer)services.GetRequiredService<IServer>()).CreateHandler();
 
     public async Task<T> GetJsonAsync<T>(string url, string? user = Alice)
     {

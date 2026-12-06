@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Headers;
+using AirportsAi.Application.Ai;
 using AirportsAi.Presentation.Auth;
 using AirportsAi.Presentation.Mcp;
 using Microsoft.Extensions.AI;
@@ -26,7 +27,30 @@ public sealed class AiHost(
 {
     public const string McpHttpClientName = "airports-mcp";
 
+    /// <summary>
+    /// Answers the question, or throws <see cref="AiUnavailableException"/> if no answer comes
+    /// within the deadline, so the caller hears something rather than waiting on a busy model.
+    /// </summary>
     public async Task<AskResponse> AskAsync(AskRequest request, string? authorization, CancellationToken cancellationToken)
+    {
+        var deadline = TimeSpan.FromSeconds(askOptions.Value.DeadlineSeconds);
+        using var withinDeadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        withinDeadline.CancelAfter(deadline);
+
+        try
+        {
+            return await AnswerAsync(request, authorization, withinDeadline.Token);
+        }
+        catch (Exception ex) when (withinDeadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested
+            && ex is not AiUnavailableException)
+        {
+            throw new AiUnavailableException(
+                $"The AI took longer than the {deadline.TotalSeconds:0}-second limit to answer. The free model may be busy; please try again later.",
+                ex);
+        }
+    }
+
+    private async Task<AskResponse> AnswerAsync(AskRequest request, string? authorization, CancellationToken cancellationToken)
     {
         await using var mcp = await ConnectToMcpServerAsync(authorization, cancellationToken);
         var tools = await mcp.ListToolsAsync(cancellationToken: cancellationToken);

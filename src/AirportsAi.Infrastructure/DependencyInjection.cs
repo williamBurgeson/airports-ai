@@ -4,11 +4,13 @@ using AirportsAi.Infrastructure.Persistence;
 using AirportsAi.Infrastructure.Persistence.ReadRepositories;
 using AirportsAi.Infrastructure.Persistence.Seeding;
 using Google.GenAI;
+using Google.GenAI.Types;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace AirportsAi.Infrastructure;
 
@@ -56,9 +58,13 @@ public static class DependencyInjection
     // Swapping to another provider means changing what is created here, nothing else.
     private static void AddAiModel(this IServiceCollection services, IConfiguration configuration)
     {
-        var dailyCallBudget = int.TryParse(configuration[AiOptions.DailyCallBudgetSetting], out var configuredBudget)
-            ? configuredBudget
-            : AiOptions.DefaultDailyCallBudget;
+        var dailyCallBudget = Setting(configuration, AiOptions.DailyCallBudgetSetting, AiOptions.DefaultDailyCallBudget);
+        var callSettings = AiCallSettings.Default with
+        {
+            Attempts = Setting(configuration, AiOptions.RetryAttemptsSetting, AiOptions.DefaultRetryAttempts),
+            TimeoutPerAttempt = TimeSpan.FromSeconds(
+                Setting(configuration, AiOptions.TimeoutSecondsSetting, AiOptions.DefaultTimeoutSeconds)),
+        };
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(provider => new AiCallBudget(dailyCallBudget, provider.GetRequiredService<TimeProvider>()));
 
@@ -73,9 +79,21 @@ public static class DependencyInjection
             var model = configuration[AiOptions.ModelSetting]
                 ?? throw new InvalidOperationException($"{AiOptions.ModelSetting} must be set.");
 
+            // Google's client retries on its own, out of sight and with no timeout. That is turned off
+            // here so the guarded client does the retrying, with the same pauses, a timeout on each
+            // try, and a log line for each retry.
+            var google = new Client(
+                apiKey: apiKey,
+                httpOptions: new HttpOptions { RetryOptions = new HttpRetryOptions { Attempts = 1 } });
+
             return new GuardedChatClient(
-                new Client(apiKey: apiKey).AsIChatClient(model),
-                provider.GetRequiredService<AiCallBudget>());
+                google.AsIChatClient(model),
+                provider.GetRequiredService<AiCallBudget>(),
+                callSettings,
+                provider.GetRequiredService<ILogger<GuardedChatClient>>());
         });
     }
+
+    private static int Setting(IConfiguration configuration, string key, int defaultValue) =>
+        int.TryParse(configuration[key], out var value) ? value : defaultValue;
 }

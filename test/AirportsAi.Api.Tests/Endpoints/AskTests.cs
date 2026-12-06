@@ -1,9 +1,11 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using AirportsAi.Api.Tests.Fakes;
 using AirportsAi.Application.Ai;
 using AirportsAi.Presentation.Ask;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.AI;
 
@@ -99,6 +101,23 @@ public class AskTests(AirportsAiApiFactory api) : IClassFixture<AirportsAiApiFac
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(AirportsAiApiFactory.Json, TestContext.Current.CancellationToken);
         problem!.Detail.Should().StartWith("Today's allowance");
+    }
+
+    [Fact]
+    public async Task Says_So_When_No_Answer_Comes_Within_The_Deadline()
+    {
+        UseScript(_ => new ChatResponse(new ChatMessage(ChatRole.Assistant, "Too late.")));
+        api.Model.Delay = TimeSpan.FromMinutes(5);
+        using var hurried = api.WithWebHostBuilder(builder => builder.UseSetting("Ask:DeadlineSeconds", "1"));
+        using var client = hurried.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", await api.TokenForAsync(AirportsAiApiFactory.Alice));
+
+        using var response = await client.PostAsJsonAsync("/api/ask", new AskRequest("Anything?"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(AirportsAiApiFactory.Json, TestContext.Current.CancellationToken);
+        problem!.Detail.Should().StartWith("The AI took longer than the 1-second limit");
     }
 
     [Fact]

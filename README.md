@@ -187,6 +187,14 @@ Gemini's free daily allowance, so:
   question. That is about 60% of the day's AI allowance, so no one visitor can use all of it;
 - the app stops calling the model after 200 calls a day, UTC (`Ai:DailyCallBudget`), below the
   free limit, and answers 503 with a plain message instead;
+- a busy model is tried 5 times in all (`Gemini:RetryAttempts`), pausing about 1, 2, 4 and 8
+  seconds, each with up to a second added at random: Google's own defaults. Google's client would
+  do the same retrying itself, but out of sight and with no timeout, so its retries are turned off
+  and the app does them, logging each one. Each try counts against the daily budget;
+- each try may take 30 seconds (`Gemini:TimeoutSeconds`); Google's client has no timeout of its own;
+- a whole question may take 90 seconds, tool calls and retries included (`Ask:DeadlineSeconds`).
+  After that the answer is 503, so nobody is left waiting on a busy model. Raise it locally to step
+  through a question in the debugger;
 - a busy or refusing model also gives a 503 with the reason, never a raw error;
 - without `GEMINI_API_KEY` the app still runs, and `/api/ask` says the AI is not configured.
 
