@@ -112,6 +112,23 @@ public class ChatViewModelTests
     }
 
     [Fact]
+    public async Task The_Airports_Found_Show_As_Cards_And_The_Answer_Is_No_Longer_Answering()
+    {
+        var londonCity = new AskToolCall(
+            "search_airports",
+            Arguments,
+            false,
+            JsonSerializer.SerializeToElement(new { items = new[] { new { code = "LCY", name = "London City", city = "London", latitude = 51.505 } } }));
+        _api.Script = (_, _, _) => ScriptedApi.Events(new AskEvent.Answered(new AskResponse("London City.", [londonCity])));
+
+        await AskAsync("Airports in London?");
+
+        var answer = _chat.Messages[1];
+        answer.Airports.Should().ContainSingle().Which.Code.Should().Be("LCY");
+        answer.IsAnswering.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task A_Failed_Answer_Says_Why()
     {
         _api.Script = (_, _, _) => ScriptedApi.Events(

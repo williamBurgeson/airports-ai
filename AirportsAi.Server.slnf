@@ -1,0 +1,21 @@
+{
+  "solution": {
+    "path": "AirportsAi.slnx",
+    "projects": [
+      "src\\AirportsAi.Api\\AirportsAi.Api.csproj",
+      "src\\AirportsAi.Application\\AirportsAi.Application.csproj",
+      "src\\AirportsAi.Client\\AirportsAi.Client.csproj",
+      "src\\AirportsAi.Contracts\\AirportsAi.Contracts.csproj",
+      "src\\AirportsAi.Domain\\AirportsAi.Domain.csproj",
+      "src\\AirportsAi.Infrastructure\\AirportsAi.Infrastructure.csproj",
+      "src\\AirportsAi.Presentation\\AirportsAi.Presentation.csproj",
+      "test\\AirportsAi.Api.Tests\\AirportsAi.Api.Tests.csproj",
+      "test\\AirportsAi.Application.Tests\\AirportsAi.Application.Tests.csproj",
+      "test\\AirportsAi.Architecture.Tests\\AirportsAi.Architecture.Tests.csproj",
+      "test\\AirportsAi.Client.Tests\\AirportsAi.Client.Tests.csproj",
+      "test\\AirportsAi.Domain.Tests\\AirportsAi.Domain.Tests.csproj",
+      "test\\AirportsAi.Infrastructure.Tests\\AirportsAi.Infrastructure.Tests.csproj",
+      "test\\AirportsAi.Presentation.Tests\\AirportsAi.Presentation.Tests.csproj"
+    ]
+  }
+}

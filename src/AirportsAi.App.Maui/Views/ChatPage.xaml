@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="AirportsAi.App.Maui.Views.ChatPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:chat="clr-namespace:AirportsAi.Client.Chat;assembly=AirportsAi.Client"
+    xmlns:controls="clr-namespace:AirportsAi.App.Maui.Controls"
+    xmlns:converters="clr-namespace:AirportsAi.App.Maui.Converters"
+    xmlns:views="clr-namespace:AirportsAi.App.Maui.Views"
+    x:DataType="chat:ChatViewModel"
+    Title="Ask about airports"
+    BackgroundColor="{StaticResource Surface}">
+
+    <ContentPage.Resources>
+        <converters:InvertedBoolConverter x:Key="Not" />
+
+        <!-- A question: on the right, in the primary container colour. -->
+        <DataTemplate x:Key="Question" x:DataType="chat:ChatMessageViewModel">
+            <Grid Padding="64,6,12,6">
+                <Border
+                    HorizontalOptions="End"
+                    Padding="14,10"
+                    BackgroundColor="{StaticResource PrimaryContainer}"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 15">
+                    <controls:MarkdownView Markdown="{Binding Content}" TextColor="{StaticResource OnPrimaryContainer}" />
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <!-- An answer: a white card with a dark outline, as the React app's tables are, holding
+             what is happening while it comes, then the answer and the airports found. -->
+        <DataTemplate x:Key="Answer" x:DataType="chat:ChatMessageViewModel">
+            <Grid Padding="12,6,64,6">
+                <Border
+                    Padding="16,12"
+                    BackgroundColor="White"
+                    Stroke="{StaticResource OnSurface}"
+                    StrokeThickness="2"
+                    StrokeShape="RoundRectangle 15">
+                    <VerticalStackLayout Spacing="10">
+                        <HorizontalStackLayout Spacing="10" IsVisible="{Binding IsAnswering}">
+                            <ActivityIndicator IsRunning="{Binding IsAnswering}" Color="{StaticResource Primary}" HeightRequest="18" WidthRequest="18" />
+                            <Label Text="{Binding Status}" TextColor="{StaticResource OnSurfaceVariant}" FontAttributes="Italic" VerticalTextAlignment="Center" />
+                        </HorizontalStackLayout>
+
+                        <controls:MarkdownView Markdown="{Binding Content}" TextColor="{StaticResource OnSurface}" />
+
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Airports}" Spacing="0">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="chat:AirportCard">
+                                    <Grid ColumnDefinitions="72,*,Auto" ColumnSpacing="12" Padding="0,8">
+                                        <Label Text="{Binding Code}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource Primary}" VerticalTextAlignment="Center" />
+                                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                            <Label Text="{Binding Name}" TextColor="{StaticResource OnSurface}" LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding Place}" TextColor="{StaticResource OnSurfaceVariant}" FontSize="12" LineBreakMode="TailTruncation" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="2" Text="{Binding DistanceText}" TextColor="{StaticResource OnSurfaceVariant}" VerticalTextAlignment="Center" />
+                                        <BoxView Grid.ColumnSpan="3" HeightRequest="1" Color="{StaticResource OutlineVariant}" VerticalOptions="End" Margin="0,0,0,-8" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <views:ChatMessageTemplateSelector x:Key="ByRole" Question="{StaticResource Question}" Answer="{StaticResource Answer}" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="*,Auto">
+        <CollectionView
+            ItemsSource="{Binding Messages}"
+            ItemTemplate="{StaticResource ByRole}"
+            ItemsUpdatingScrollMode="KeepLastItemInView">
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="32" Spacing="12" VerticalOptions="Center">
+                    <Label Text="Ask about the world's airports" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" />
+                    <Label
+                        Text="For example: “What are the five closest airports to Ankara?” or “What is the most southerly airport in Africa?”"
+                        TextColor="{StaticResource OnSurfaceVariant}"
+                        HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+        </CollectionView>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="12,8" BackgroundColor="{StaticResource SurfaceContainer}">
+            <Entry
+                Text="{Binding Question}"
+                Placeholder="Ask about airports…"
+                ReturnCommand="{Binding AskCommand}"
+                MaxLength="500"
+                ClearButtonVisibility="WhileEditing" />
+            <Button
+                Grid.Column="1"
+                Text="Ask"
+                Command="{Binding AskCommand}"
+                IsVisible="{Binding AskCommand.IsRunning, Converter={StaticResource Not}}" />
+            <Button
+                Grid.Column="1"
+                Text="Stop"
+                Command="{Binding AskCancelCommand}"
+                IsVisible="{Binding AskCommand.IsRunning}"
+                BackgroundColor="{StaticResource ErrorColor}" />
+        </Grid>
+    </Grid>
+
+</ContentPage>

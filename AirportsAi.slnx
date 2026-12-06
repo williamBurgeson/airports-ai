@@ -9,6 +9,9 @@
   <Folder Name="/src/api/">
     <Project Path="src/AirportsAi.Api/AirportsAi.Api.csproj" />
   </Folder>
+  <Folder Name="/src/app/">
+    <Project Path="src/AirportsAi.App.Maui/AirportsAi.App.Maui.csproj" />
+  </Folder>
   <Folder Name="/src/client/">
     <Project Path="src/AirportsAi.Client/AirportsAi.Client.csproj" />
   </Folder>

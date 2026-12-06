@@ -17,6 +17,8 @@ public sealed partial class ChatMessageViewModel : ObservableObject
         Text = text;
         Content = MarkdownContent.Plain(text);
         State = state;
+        Airports = [];
+        ToolCalls.CollectionChanged += (_, _) => Airports = AirportCards.From(ToolCalls);
     }
 
     public ChatRole Role { get; }
@@ -41,12 +43,24 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     public partial string? Status { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnswering))]
     public partial ChatMessageState State { get; set; }
 
     /// <summary>
-    /// The tools the AI called for this answer, with their data, for showing the airports.
+    /// True while the answer is still coming, for showing the status and a busy indicator.
+    /// </summary>
+    public bool IsAnswering => State == ChatMessageState.Answering;
+
+    /// <summary>
+    /// The tools the AI called for this answer, with their data.
     /// </summary>
     public ObservableCollection<AskToolCall> ToolCalls { get; } = [];
+
+    /// <summary>
+    /// The airports in the tool calls' data, as cards, kept up to date as the calls arrive.
+    /// </summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<AirportCard> Airports { get; private set; }
 
     internal void Answer(AskResponse response)
     {
