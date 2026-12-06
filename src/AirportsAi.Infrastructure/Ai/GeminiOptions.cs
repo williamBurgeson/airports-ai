@@ -22,6 +22,12 @@ public sealed class GeminiOptions
     public string? Model { get; init; }
 
     /// <summary>
+    /// A second model, with its own free-tier limits, that takes calls when <see cref="Model"/> is
+    /// over its per-minute or per-day limit. Leave out for one model only.
+    /// </summary>
+    public string? FallbackModel { get; init; }
+
+    /// <summary>
     /// Tries for each call to the model, including the first, when the model is busy or slow.
     /// </summary>
     public int RetryAttempts { get; init; } = AiCallSettings.DefaultAttempts;

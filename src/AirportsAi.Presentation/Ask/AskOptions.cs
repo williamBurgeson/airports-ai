@@ -20,7 +20,7 @@ public sealed class AskOptions
     /// three model calls a question, the default is about 60% of the daily AI allowance, so no one
     /// visitor can use all of it.
     /// </summary>
-    public int QuestionsPerDay { get; init; } = 40;
+    public int QuestionsPerDay { get; init; } = 90;
 
     /// <summary>
     /// Rounds of tool calls allowed for one question before the model must answer.

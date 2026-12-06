@@ -35,7 +35,7 @@ internal static class OpenApiSetup
         **About `POST /api/ask`:** it runs on a small free daily allowance of AI calls, shared by
         everyone who tries it, so please ask a few questions rather than many. Each address may ask a
         few a minute and a few dozen a day (429 past either), and once the day's allowance is used up
-        the AI answers 503 until midnight UTC. The free model is sometimes busy, so an answer can take a while.
+        the AI answers 503 until midnight Pacific time. The free model is sometimes busy, so an answer can take a while.
 
         Airports, territories and continents, searchable by name, code, area and distance. The same
         operations are offered to AI assistants by an MCP server at `/mcp`, using the same tokens. Source:
