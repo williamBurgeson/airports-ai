@@ -30,16 +30,23 @@ public sealed class AiHost(
     /// <summary>
     /// Answers the question, or throws <see cref="AiUnavailableException"/> if no answer comes
     /// within the deadline, so the caller hears something rather than waiting on a busy model.
+    /// With <paramref name="progress"/>, tool calls are reported as they happen, and the deadline is
+    /// the longer one for a streamed question: someone who can see what is happening can wait longer.
     /// </summary>
-    public async Task<AskResponse> AskAsync(AskRequest request, string? authorization, CancellationToken cancellationToken)
+    public async Task<AskResponse> AskAsync(
+        AskRequest request,
+        string? authorization,
+        AskProgress? progress,
+        CancellationToken cancellationToken)
     {
-        var deadline = TimeSpan.FromSeconds(askOptions.Value.DeadlineSeconds);
+        var deadline = TimeSpan.FromSeconds(
+            progress is null ? askOptions.Value.DeadlineSeconds : askOptions.Value.StreamDeadlineSeconds);
         using var withinDeadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         withinDeadline.CancelAfter(deadline);
 
         try
         {
-            return await AnswerAsync(request, authorization, withinDeadline.Token);
+            return await AnswerAsync(request, authorization, progress, withinDeadline.Token);
         }
         catch (Exception ex) when (withinDeadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested
             && ex is not AiUnavailableException)
@@ -50,7 +57,11 @@ public sealed class AiHost(
         }
     }
 
-    private async Task<AskResponse> AnswerAsync(AskRequest request, string? authorization, CancellationToken cancellationToken)
+    private async Task<AskResponse> AnswerAsync(
+        AskRequest request,
+        string? authorization,
+        AskProgress? progress,
+        CancellationToken cancellationToken)
     {
         await using var mcp = await ConnectToMcpServerAsync(authorization, cancellationToken);
         var tools = await mcp.ListToolsAsync(cancellationToken: cancellationToken);
@@ -68,7 +79,7 @@ public sealed class AiHost(
         List<AskToolCall> calls = [];
         var response = await modelWithTools.GetResponseAsync(
             messages,
-            new ChatOptions { Tools = [.. tools.Select(tool => new RecordingMcpTool(tool, calls))] },
+            new ChatOptions { Tools = [.. tools.Select(tool => new RecordingMcpTool(tool, calls, progress))] },
             cancellationToken);
 
         return new AskResponse(response.Text, calls);

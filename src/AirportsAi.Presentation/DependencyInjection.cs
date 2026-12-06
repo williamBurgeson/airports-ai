@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using AirportsAi.Application.Ai;
 using AirportsAi.Presentation.Ask;
 using AirportsAi.Presentation.Auth;
 using AirportsAi.Presentation.Mcp;
@@ -231,6 +232,9 @@ public static class DependencyInjection
 
         services.AddHttpClient(AiHost.McpHttpClientName, client => client.Timeout = HttpTimeout(configuration));
         services.AddScoped<AiHost>();
+
+        // The AI model reports its tries and retries here, and they reach a streamed question's events.
+        services.AddSingleton<IAiProgress, HttpContextAiProgress>();
 
         services.AddRateLimiter(options =>
         {

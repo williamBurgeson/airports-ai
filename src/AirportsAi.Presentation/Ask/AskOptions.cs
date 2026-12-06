@@ -32,4 +32,10 @@ public sealed class AskOptions
     /// 503. Raise it locally to step through a question in the debugger.
     /// </summary>
     public int DeadlineSeconds { get; init; } = 90;
+
+    /// <summary>
+    /// Seconds a streamed question may take in all. Longer than <see cref="DeadlineSeconds"/>,
+    /// because the asker sees each step and retry as it happens and can give up when they like.
+    /// </summary>
+    public int StreamDeadlineSeconds { get; init; } = 180;
 }

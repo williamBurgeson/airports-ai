@@ -9,13 +9,14 @@ namespace AirportsAi.Infrastructure.Ai;
 /// <summary>
 /// Wraps the AI model so that each try spends from the daily budget, a busy or slow model is tried
 /// again a few times after short pauses, and any failure arrives as one exception the caller can
-/// show the user.
+/// show the user. Each try and retry is logged and reported as progress.
 /// </summary>
 public sealed class GuardedChatClient(
     IChatClient innerClient,
     AiCallBudget budget,
     AiCallSettings? settings = null,
-    ILogger<GuardedChatClient>? logger = null) : DelegatingChatClient(innerClient)
+    ILogger<GuardedChatClient>? logger = null,
+    IAiProgress? progress = null) : DelegatingChatClient(innerClient)
 {
     // Busy, rate-limited or failing on Google's side: worth another try. Anything else, such as a
     // bad request or a bad key, would fail the same way again.
@@ -37,6 +38,7 @@ public sealed class GuardedChatClient(
                     "Today's allowance of free AI calls has been used up. Please try again tomorrow.");
             }
 
+            progress?.AskingModel(attempt, _settings.Attempts);
             using var attemptTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             attemptTimeout.CancelAfter(_settings.TimeoutPerAttempt);
 
@@ -62,6 +64,7 @@ public sealed class GuardedChatClient(
                 _logger.LogWarning(
                     "AI model call {Attempt} of {Attempts} failed ({Reason}); trying again in {Pause:0.0} seconds.",
                     attempt, _settings.Attempts, reason, pause.TotalSeconds);
+                progress?.RetryingModel(attempt, _settings.Attempts, pause, reason);
                 await Task.Delay(pause, cancellationToken);
             }
         }

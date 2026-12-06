@@ -12,6 +12,7 @@ the chat page is next.
 - **Front end:** Blazor WebAssembly chat page on GitHub Pages.
 - **Back end:** one ASP.NET Core app on Render (free tier), with three roles:
   - `POST /api/ask`: the AI host. Runs the loop between the model and the MCP tools.
+    `POST /api/ask/stream` does the same and sends each step as it happens.
   - `/mcp`: the MCP server. Offers the airport tools to any AI host.
   - `GET /api/...`: a plain REST API, the only part that reads the airport data.
 - **Model:** Gemini free tier.
@@ -176,6 +177,25 @@ The app's own AI host. It needs a token like the rest of the API.
 { "answer": "There are 15 within 30 miles; the nearest is London City.",
   "toolCalls": [ { "tool": "airports_near", "arguments": { ... }, "isError": false, "result": { "items": [ ... ] } } ] }
 ```
+
+**Watching it happen: `POST /api/ask/stream`.** The same question, answered as server-sent events,
+so a page can show what is going on instead of a spinner:
+
+| Event | When | Data |
+|---|---|---|
+| `askingModel` | a try at calling the model starts | `{ "attempt": 1, "attempts": 5 }` |
+| `retryingModel` | a try failed; another follows after a pause | `{ "attempt": 1, "attempts": 5, "pauseSeconds": 1.4, "reason": "..." }` |
+| `callingTool` | the model has asked for a tool | `{ "tool": "airports_near", "arguments": { ... } }` |
+| `toolResult` | the tool has answered | one entry of `toolCalls`, as above |
+| `answer` | last, when all went well | the same as `POST /api/ask` returns |
+| `failed` | last, when the AI could not answer | problem details, as `POST /api/ask`'s 503 |
+
+The last event is not called `error`, because browsers' `EventSource` keeps that name for its own
+connection errors. Since `EventSource` only sends GETs, a page reads this POST with `fetch`.
+A streamed question may take 3 minutes in all (`Ask:StreamDeadlineSeconds`), against 90 seconds for
+`POST /api/ask`: someone who can see each step and retry can wait longer, and give up when they
+like. The model client is shared by every request, so it reports its tries and retries through
+`IAiProgress`, which finds the streamed request they belong to.
 
 **Keeping the free AI allowance safe.** Each question takes two to four calls to the model, from
 Gemini's free daily allowance, so:

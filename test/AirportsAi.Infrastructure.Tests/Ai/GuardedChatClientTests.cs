@@ -101,6 +101,18 @@ public class GuardedChatClientTests
     }
 
     [Fact]
+    public async Task Each_Try_And_Retry_Is_Reported_As_Progress()
+    {
+        var progress = new RecordingProgress();
+        var guarded = new GuardedChatClient(
+            new ScriptedModel(Busy, Answer), new AiCallBudget(100, TimeProvider.System), ThreeTries, progress: progress);
+
+        await guarded.GetResponseAsync("hello", cancellationToken: TestContext.Current.CancellationToken);
+
+        progress.Reports.Should().Equal("asking 1 of 3", "retrying after 1 of 3: high demand", "asking 2 of 3");
+    }
+
+    [Fact]
     public void The_Default_Pauses_Double_From_One_Second_With_Up_To_A_Second_Added()
     {
         double[] lowest = [1, 2, 4, 8];
@@ -128,6 +140,17 @@ public class GuardedChatClientTests
     {
         await Task.Delay(Timeout.Infinite, cancellationToken);
         throw new InvalidOperationException("Unreachable.");
+    }
+
+    // Progress reports as short lines, in order.
+    private sealed class RecordingProgress : IAiProgress
+    {
+        public List<string> Reports { get; } = [];
+
+        public void AskingModel(int attempt, int attempts) => Reports.Add($"asking {attempt} of {attempts}");
+
+        public void RetryingModel(int attempt, int attempts, TimeSpan pause, string reason) =>
+            Reports.Add($"retrying after {attempt} of {attempts}: {(reason.Contains("high demand") ? "high demand" : reason)}");
     }
 
     // A model that answers each call with the next step of its script.

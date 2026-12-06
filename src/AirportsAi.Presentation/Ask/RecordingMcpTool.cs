@@ -7,14 +7,17 @@ namespace AirportsAi.Presentation.Ask;
 
 /// <summary>
 /// An MCP tool as offered to the model, which also records each call: the arguments the model
-/// chose, and what the MCP server returned, as data a page can show. The model gets the tool's
-/// text, or the error message when the tool failed.
+/// chose, and what the MCP server returned, as data a page can show, and reports both as progress
+/// when the question is streamed. The model gets the tool's text, or the error message when the
+/// tool failed.
 /// </summary>
-public sealed class RecordingMcpTool(McpClientTool tool, ICollection<AskToolCall> calls) : DelegatingAIFunction(tool)
+public sealed class RecordingMcpTool(McpClientTool tool, ICollection<AskToolCall> calls, AskProgress? progress = null)
+    : DelegatingAIFunction(tool)
 {
     protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
         var argumentsJson = JsonSerializer.SerializeToElement(new Dictionary<string, object?>(arguments));
+        progress?.CallingTool(new CallingToolEvent(Name, argumentsJson));
 
         try
         {
@@ -38,6 +41,8 @@ public sealed class RecordingMcpTool(McpClientTool tool, ICollection<AskToolCall
         {
             calls.Add(call);
         }
+
+        progress?.ToolResult(call);
     }
 
     // Tool results are JSON text; anything else is kept as a string.
