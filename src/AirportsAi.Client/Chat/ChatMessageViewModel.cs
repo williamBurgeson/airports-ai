@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using AirportsAi.Client.Markdown;
 using AirportsAi.Contracts.Ask;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -14,6 +15,7 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     {
         Role = role;
         Text = text;
+        Content = MarkdownContent.Plain(text);
         State = state;
     }
 
@@ -24,6 +26,13 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     public partial string Text { get; set; }
+
+    /// <summary>
+    /// The text read into paragraphs, lists and styled runs, for a page to draw: an answer's light
+    /// Markdown, or a question or reason as plain text.
+    /// </summary>
+    [ObservableProperty]
+    public partial MarkdownContent Content { get; set; }
 
     /// <summary>
     /// What is happening while the answer comes, for example "Searching airports…"; null otherwise.
@@ -42,6 +51,7 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     internal void Answer(AskResponse response)
     {
         Text = response.Answer;
+        Content = MarkdownReader.Read(response.Answer);
         ToolCalls.Clear();
         foreach (var call in response.ToolCalls)
         {
@@ -54,12 +64,14 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     internal void Fail(string reason)
     {
         Text = reason;
+        Content = MarkdownContent.Plain(reason);
         Finish(ChatMessageState.Failed);
     }
 
     internal void Stop()
     {
         Text = "Stopped.";
+        Content = MarkdownContent.Plain(Text);
         Finish(ChatMessageState.Stopped);
     }
 

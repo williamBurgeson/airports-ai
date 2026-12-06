@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Net;
 using System.Text.Json;
 using AirportsAi.Client.Chat;
+using AirportsAi.Client.Markdown;
 using AirportsAi.Client.Session;
 using AirportsAi.Client.Tests.Fakes;
 using AirportsAi.Contracts.Ask;
@@ -47,6 +48,20 @@ public class ChatViewModelTests
             });
         _chat.Question.Should().BeEmpty("the box is cleared for the next question");
         _api.Questions.Should().ContainSingle().Which.Question.Question.Should().Be("Most northerly airport?");
+    }
+
+    [Fact]
+    public async Task An_Answer_Is_Read_From_Its_Markdown_And_A_Question_Kept_As_Typed()
+    {
+        _api.Script = (_, _, _) => ScriptedApi.Events(
+            new AskEvent.Answered(new AskResponse("The nearest is **London City**.", [])));
+
+        await AskAsync("Is **this** bold?");
+
+        _chat.Messages[0].Content.Should().BeEquivalentTo(MarkdownContent.Plain("Is **this** bold?"));
+        _chat.Messages[1].Content.Should().BeEquivalentTo(MarkdownReader.Read("The nearest is **London City**."));
+        _chat.Messages[1].Content.Blocks.Should().ContainSingle().Which.Should().BeOfType<ContentBlock.Paragraph>()
+            .Which.Runs.Should().Contain(new TextRun("London City", TextStyle.Bold));
     }
 
     [Fact]
