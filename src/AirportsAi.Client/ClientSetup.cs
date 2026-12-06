@@ -1,4 +1,7 @@
+using AirportsAi.Client.Chat;
+using AirportsAi.Client.Session;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AirportsAi.Client;
 
@@ -12,11 +15,15 @@ public static class ClientSetup
         var options = new AirportsApiOptions();
         configure?.Invoke(options);
 
-        services.AddHttpClient<AirportsApiClient>(http =>
+        services.AddHttpClient<IAirportsApi, AirportsApiClient>(http =>
         {
             http.BaseAddress = options.BaseAddress;
             http.Timeout = options.Timeout;
         });
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IUserSession, DemoUserSession>();
+        services.AddTransient<ChatViewModel>();
 
         return services;
     }

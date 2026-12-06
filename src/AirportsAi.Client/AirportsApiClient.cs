@@ -14,7 +14,7 @@ namespace AirportsAi.Client;
 /// watching it being answered. A refusal arrives as an <see cref="AirportsApiException"/>; once the
 /// stream has started, a failure arrives as its last event instead.
 /// </summary>
-public sealed class AirportsApiClient(HttpClient httpClient)
+public sealed class AirportsApiClient(HttpClient httpClient) : IAirportsApi
 {
     private const string EventStream = "text/event-stream";
 
@@ -24,9 +24,7 @@ public sealed class AirportsApiClient(HttpClient httpClient)
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    /// <summary>
-    /// Signs in as a demo user, for example "alice" or "bob", and returns a token for the API.
-    /// </summary>
+    /// <inheritdoc/>
     public async Task<DemoTokenResponse> SignInAsync(string user, CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.PostAsJsonAsync(
@@ -37,10 +35,7 @@ public sealed class AirportsApiClient(HttpClient httpClient)
             ?? throw new AirportsApiException(response.StatusCode, null);
     }
 
-    /// <summary>
-    /// Asks a question and yields each step of the answer as it happens, ending with
-    /// <see cref="AskEvent.Answered"/> or <see cref="AskEvent.Failed"/>.
-    /// </summary>
+    /// <inheritdoc/>
     public async IAsyncEnumerable<AskEvent> AskAsync(
         AskRequest question,
         string accessToken,
