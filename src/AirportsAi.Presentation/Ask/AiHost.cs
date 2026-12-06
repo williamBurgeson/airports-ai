@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Headers;
 using AirportsAi.Application.Ai;
+using AirportsAi.Contracts.Ask;
 using AirportsAi.Presentation.Auth;
 using AirportsAi.Presentation.Mcp;
 using Microsoft.Extensions.AI;

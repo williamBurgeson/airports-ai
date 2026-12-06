@@ -1,0 +1,64 @@
+.chat {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.messages {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 12px;
+}
+
+.empty {
+    padding: 32px;
+}
+
+.question {
+    display: flex;
+    justify-content: flex-end;
+    margin: 6px 0 6px 64px;
+}
+
+.answer {
+    margin: 6px 64px 6px 0;
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.airport {
+    display: grid;
+    grid-template-columns: 72px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid #C1C9BE;
+}
+
+.airport .code {
+    font-size: 1.4rem;
+    font-weight: bold;
+    color: #106A2D;
+}
+
+.airport .place {
+    font-size: 0.8rem;
+    color: #414941;
+}
+
+.airport .distance {
+    color: #414941;
+}
+
+.ask-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 12px;
+}

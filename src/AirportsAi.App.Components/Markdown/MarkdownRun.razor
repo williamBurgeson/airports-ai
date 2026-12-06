@@ -1,0 +1,30 @@
+@* One run of text in its styles; a link opens in the browser, outside the app. *@
+@if (Run.Url is { } url)
+{
+    <a href="@url" target="_blank" rel="noopener noreferrer nofollow">@Styled</a>
+}
+else
+{
+    @Styled
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public TextRun Run { get; set; } = default!;
+
+    // Bold, italic and code nest in a fixed order; each element keeps its own sequence number.
+    private RenderFragment Styled => builder =>
+    {
+        var bold = Run.Style.HasFlag(TextStyle.Bold);
+        var italic = Run.Style.HasFlag(TextStyle.Italic);
+        var code = Run.Style.HasFlag(TextStyle.Code);
+
+        if (bold) builder.OpenElement(0, "strong");
+        if (italic) builder.OpenElement(1, "em");
+        if (code) builder.OpenElement(2, "code");
+        builder.AddContent(3, Run.Text);
+        if (code) builder.CloseElement();
+        if (italic) builder.CloseElement();
+        if (bold) builder.CloseElement();
+    };
+}

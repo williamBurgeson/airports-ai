@@ -1,0 +1,96 @@
+@page "/"
+@implements IDisposable
+@inject ChatViewModel Chat
+
+@* The chat: the same ChatViewModel the XAML app binds to, drawn with MudBlazor. *@
+<div class="chat">
+    <div class="messages">
+        @if (Chat.Messages.Count == 0)
+        {
+            <div class="empty">
+                <MudText Typo="Typo.h5" Color="Color.Primary" Align="Align.Center">Ask about the world's airports</MudText>
+                <MudText Typo="Typo.body2" Align="Align.Center" Class="mt-2" Style="@($"color: {AirportsTheme.OnSurfaceVariant}")">
+                    For example: “What are the five closest airports to Ankara?” or “What is the most southerly airport in Africa?”
+                </MudText>
+            </div>
+        }
+
+        @foreach (var message in Chat.Messages)
+        {
+            @if (message.Role == ChatRole.User)
+            {
+                <div class="question">
+                    <MudPaper Elevation="0" Class="px-4 py-2" Style="@($"background: {AirportsTheme.PrimaryContainer}; color: {AirportsTheme.OnPrimaryContainer}")">
+                        <MarkdownView Content="message.Content" />
+                    </MudPaper>
+                </div>
+            }
+            else
+            {
+                <div class="answer">
+                    <MudPaper Elevation="0" Class="px-4 py-3" Style="@($"border: 2px solid {AirportsTheme.OnSurface}")">
+                        @if (message.IsAnswering)
+                        {
+                            <div class="status">
+                                <MudProgressCircular Color="Color.Primary" Size="Size.Small" Indeterminate="true" />
+                                <MudText Typo="Typo.body2" Style="@($"font-style: italic; color: {AirportsTheme.OnSurfaceVariant}")">@message.Status</MudText>
+                            </div>
+                        }
+
+                        <MarkdownView Content="message.Content" />
+
+                        @foreach (var airport in message.Airports)
+                        {
+                            <div class="airport">
+                                <span class="code">@airport.Code</span>
+                                <div class="names">
+                                    <div>@airport.Name</div>
+                                    <div class="place">@airport.Place</div>
+                                </div>
+                                <span class="distance">@airport.DistanceText</span>
+                            </div>
+                        }
+                    </MudPaper>
+                </div>
+            }
+        }
+    </div>
+
+    <div class="ask-bar" style="@($"background: {AirportsTheme.SurfaceContainer}")">
+        <MudTextField T="string"
+                      @bind-Value="Chat.Question"
+                      Immediate="true"
+                      Placeholder="Ask about airports…"
+                      MaxLength="500"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense"
+                      OnKeyUp="AskOnEnter"
+                      Class="flex-grow-1" />
+        @if (Chat.AskCommand.IsRunning)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="() => Chat.AskCancelCommand.Execute(null)">Stop</MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="!Chat.AskCommand.CanExecute(null)" OnClick="AskAsync">Ask</MudButton>
+        }
+    </div>
+</div>
+
+@code {
+    private readonly ViewModelWatcher _watcher = new();
+
+    protected override void OnInitialized() => _watcher.Watch(Chat, () => InvokeAsync(StateHasChanged));
+
+    private Task AskAsync() => Chat.AskCommand.ExecuteAsync(null);
+
+    private async Task AskOnEnter(KeyboardEventArgs key)
+    {
+        if (key.Key == "Enter" && Chat.AskCommand.CanExecute(null))
+        {
+            await AskAsync();
+        }
+    }
+
+    public void Dispose() => _watcher.Dispose();
+}

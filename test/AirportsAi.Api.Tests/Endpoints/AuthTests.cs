@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text;
 using AirportsAi.Application.Paging;
 using AirportsAi.Application.ReadRepositories;
+using AirportsAi.Contracts.Auth;
 using AirportsAi.Presentation.Responses;
 using AwesomeAssertions;
 using Microsoft.IdentityModel.JsonWebTokens;

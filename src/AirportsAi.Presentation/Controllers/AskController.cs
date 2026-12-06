@@ -1,6 +1,7 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using AirportsAi.Application.Ai;
+using AirportsAi.Contracts.Ask;
 using AirportsAi.Presentation.Ask;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;

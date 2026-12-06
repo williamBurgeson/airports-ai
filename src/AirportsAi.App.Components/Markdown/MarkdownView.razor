@@ -1,0 +1,47 @@
+@* Draws an answer's Markdown as plain HTML elements built from the document model: paragraphs,
+   strong, em, code, links and lists. Text is always encoded, so nothing in an answer becomes markup. *@
+@foreach (var block in _blocks)
+{
+    @switch (block)
+    {
+        case ContentBlock.Paragraph paragraph:
+            <p class="md-paragraph">
+                @foreach (var run in paragraph.Runs)
+                {
+                    <MarkdownRun Run="run" />
+                }
+            </p>
+            break;
+
+        case ContentBlock.List list when list.IsNumbered:
+            <ol class="md-list" start="@list.FirstNumber">
+                @foreach (var item in list.Items)
+                {
+                    <li><MarkdownView Blocks="item" /></li>
+                }
+            </ol>
+            break;
+
+        case ContentBlock.List list:
+            <ul class="md-list">
+                @foreach (var item in list.Items)
+                {
+                    <li><MarkdownView Blocks="item" /></li>
+                }
+            </ul>
+            break;
+    }
+}
+
+@code {
+    [Parameter]
+    public MarkdownContent? Content { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<ContentBlock>? Blocks { get; set; }
+
+    private IReadOnlyList<ContentBlock> _blocks = [];
+
+    // A whole answer arrives as Content; a list item's blocks, drawn by this same view, as Blocks.
+    protected override void OnParametersSet() => _blocks = Blocks ?? Content?.Blocks ?? [];
+}

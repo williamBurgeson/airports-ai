@@ -1,0 +1,17 @@
+.md-paragraph {
+    margin: 0 0 0.5rem 0;
+    white-space: pre-line;
+}
+
+.md-paragraph:last-child {
+    margin-bottom: 0;
+}
+
+.md-list {
+    margin: 0 0 0.5rem 0;
+    padding-left: 1.5rem;
+}
+
+::deep code {
+    font-family: Consolas, "Courier New", monospace;
+}

@@ -4,12 +4,13 @@ Ask questions about the world's airports in plain English, such as "airports in 
 "airports within 50 miles of me" or "the most northerly airport in the world", and get an
 answer with a grid of results.
 
-**Status:** the back end is live (REST API, MCP server and the AI host behind `POST /api/ask`);
-the chat page is next.
+**Status:** the back end is live (REST API, MCP server and the AI host behind `POST /api/ask`),
+and two apps, one in native XAML and one in Blazor, ask it questions on Windows and Android.
 
 ## Shape
 
-- **Front end:** Blazor WebAssembly chat page on GitHub Pages.
+- **Front end:** two .NET MAUI apps for Windows and Android, one with a native XAML UI and one
+  with a Blazor UI, sharing everything beneath the UI. See [The apps](#the-apps).
 - **Back end:** one ASP.NET Core app on Render (free tier), with three roles:
   - `POST /api/ask`: the AI host. Runs the loop between the model and the MCP tools.
     `POST /api/ask/stream` does the same and sends each step as it happens.
@@ -30,10 +31,18 @@ layers may reference which.
 | `AirportsAi.Domain` | nothing |
 | `AirportsAi.Application` | Domain |
 | `AirportsAi.Infrastructure` | Application, Domain |
-| `AirportsAi.Presentation` | Application, Domain |
+| `AirportsAi.Contracts` | nothing; the wire types the API and its clients share |
+| `AirportsAi.Client` | Contracts only; the app's API client and logic, shared by its UIs |
+| `AirportsAi.Presentation` | Application, Contracts, Domain |
 | `AirportsAi.Api` | all of the above; the ASP.NET Core app that is deployed |
 
-Each project has a test project under `test/`. Package versions are managed centrally in
+`AirportsAi.Contracts` holds the request, response and event types a client needs, starting with
+signing in and asking questions. The app references it rather than copying the types. Changes to
+it are additive only (new types, new optional fields), because an installed app keeps the
+contracts it was built with.
+
+Each project has a test project under `test/`, apart from Contracts, whose types are exercised by
+the API's tests and the client's. Package versions are managed centrally in
 `Directory.Packages.props`.
 
 ## Data
@@ -278,6 +287,56 @@ Every `/api` endpoint except the token endpoint needs a JWT; without one the API
   exchange in the same app; with a real identity provider it would be a call to its token
   endpoint, with each service proving who it is. Tokens never go to the model.
 
+## The apps
+
+Two apps ask the same questions in two UI technologies, over one shared library:
+
+```
+AirportsAi.App.Maui (XAML)          AirportsAi.App.Hybrid (MAUI + BlazorWebView)
+          \                                    |
+           \                       AirportsAi.App.Components (Razor, MudBlazor)
+            \                                 /
+             AirportsAi.Client (API client, view models, Markdown)
+                          |
+             AirportsAi.Contracts (the API's wire types)
+```
+
+| XAML (`AirportsAi.App.Maui`) | Blazor (`AirportsAi.App.Hybrid`) |
+|---|---|
+| ![The XAML app answering](docs/images/app-xaml-windows.png) | ![The Blazor app answering](docs/images/app-blazor-windows.png) |
+
+- **`AirportsAi.Client`** holds everything that is not drawing, so both apps share it and its
+  tests run without a device:
+  - the API client: signing in for a demo token, and the ask stream read as typed events;
+  - `ChatViewModel` (CommunityToolkit.Mvvm): the messages, a live status while each answer comes
+    ("The AI is busy. Trying again in 2 s…", "Searching airports…"), stopping, and plain messages
+    for refusals (sign in again, slow down, unreachable);
+  - answers' Markdown read into a small document model, which each UI draws natively: spans in
+    XAML, elements in Blazor. HTML in an answer is shown as text, and only web links are kept;
+  - the airports in each answer's tool data, read out as cards with their distances.
+- **The XAML app** binds pages to the view models: a Shell with a flyout menu, the chat page,
+  and a Markdown view built from labels and spans.
+- **The Blazor UI** is a Razor class library with MudBlazor, hosted by the MAUI Blazor Hybrid app.
+  The same library can be hosted by a Blazor WebAssembly app for the browser.
+- Both apps keep the demo token in the device's secure storage, signed in as Alice for now.
+- **Look:** the green, header bar and side menu of the earlier
+  [charter-flights-react](https://github.com/williamBurgeson/charter-flights-react) app, as a
+  Material 3 palette from its green.
+- **Contracts:** the app uses the API's own request, response and event types from
+  `AirportsAi.Contracts`. Changes to them stay additive, and the client skips stream events it
+  does not know, so an installed app keeps working as the API grows.
+
+To run an app, open the solution in Visual Studio with the .NET MAUI workload, choose
+`AirportsAi.App.Maui` or `AirportsAi.App.Hybrid`, and the **Windows Machine** target or an
+Android emulator. The apps use the live API on Render; the first question after it has slept
+takes up to a minute.
+
+Without the MAUI workload, build and test everything else through the solution filter:
+
+```powershell
+dotnet test AirportsAi.Server.slnf
+```
+
 ## Build order
 
 Built from the back:
@@ -287,8 +346,9 @@ Built from the back:
 3. Demo token issuer and permissions.
 4. MCP server, calling the REST API.
 5. `/api/ask` host with Gemini.
-6. Blazor chat page on GitHub Pages.
-7. CI/CD.
+6. Shared client library: API client, view models and Markdown, with tests.
+7. The two apps: native XAML, and Blazor (MudBlazor) in a MAUI Hybrid host.
+8. CI/CD.
 
 ## Run locally
 

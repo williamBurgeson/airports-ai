@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AirportsAi.Application\AirportsAi.Application.csproj" />
+    <ProjectReference Include="..\AirportsAi.Contracts\AirportsAi.Contracts.csproj" />
     <ProjectReference Include="..\AirportsAi.Domain\AirportsAi.Domain.csproj" />
   </ItemGroup>
 
