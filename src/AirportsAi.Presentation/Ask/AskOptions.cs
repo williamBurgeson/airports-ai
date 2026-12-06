@@ -11,7 +11,7 @@ public sealed class AskOptions
     public const string RateLimitPolicy = "ask";
 
     /// <summary>
-    /// Questions each signed-in user may ask per minute.
+    /// Questions each client address may ask per minute.
     /// </summary>
     public int QuestionsPerMinute { get; init; } = 5;
 

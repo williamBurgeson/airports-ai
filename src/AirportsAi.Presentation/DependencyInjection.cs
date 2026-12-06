@@ -1,9 +1,11 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using AirportsAi.Presentation.Ask;
 using AirportsAi.Presentation.Auth;
 using AirportsAi.Presentation.Mcp;
+using AirportsAi.Presentation.Requests;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -39,6 +41,11 @@ public static class DependencyInjection
         `Bearer` in front: the page adds that. The token endpoint stands in for a real identity
         provider and authenticates nobody. For the MCP server, ask for `"audience": "mcp"` instead.
 
+        **About `POST /api/ask`:** it runs on a small free daily allowance of AI calls, shared by
+        everyone who tries it, so please ask a few questions rather than many. Each address may ask a
+        few a minute (429 past that), and once the day's allowance is used up the AI answers 503 until
+        midnight UTC. The free model is sometimes busy, so an answer can take a while.
+
         Airports, territories and continents, searchable by name, code, area and distance. The same
         operations are offered to AI assistants by an MCP server at `/mcp`, using the same tokens. Source:
         [github.com/williamBurgeson/airports-ai](https://github.com/williamBurgeson/airports-ai).
@@ -70,6 +77,18 @@ public static class DependencyInjection
                     BearerFormat = "JWT",
                     Description = "A token from POST /api/demo/token.",
                 };
+                return Task.CompletedTask;
+            });
+
+            // The token request's example body is the usual one, without the optional audience, so
+            // that sending the example as it stands works.
+            options.AddSchemaTransformer((schema, context, _) =>
+            {
+                if (context.JsonTypeInfo.Type == typeof(DemoTokenRequest))
+                {
+                    schema.Examples = [new JsonObject { ["user"] = DemoUsers.All[0].Id }];
+                }
+
                 return Task.CompletedTask;
             });
 
@@ -191,8 +210,9 @@ public static class DependencyInjection
             .WithTools<AirportTools>();
     }
 
-    // The AI host behind POST /api/ask, its MCP client's HTTP connection, and the per-user limit on
-    // questions, which is applied once the user is known from their token.
+    // The AI host behind POST /api/ask, its MCP client's HTTP connection, and the limit on questions
+    // from each client address. Every visitor can sign in as the same demo user, so a limit per user
+    // would be shared by all of them; a limit per address gives each visitor their own.
     private static void AddAiHost(this IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection(AskOptions.SectionName);
@@ -207,7 +227,7 @@ public static class DependencyInjection
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(AskOptions.RateLimitPolicy, httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.User.FindFirst("sub")?.Value ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = settings.QuestionsPerMinute,

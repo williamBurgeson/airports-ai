@@ -180,7 +180,9 @@ The app's own AI host. It needs a token like the rest of the API.
 **Keeping the free AI allowance safe.** Each question takes two to four calls to the model, from
 Gemini's free daily allowance, so:
 
-- each user may ask 5 questions a minute (`Ask:QuestionsPerMinute`);
+- each client address may ask 5 questions a minute (`Ask:QuestionsPerMinute`), with 429 past
+  that. The limit is per address, not per user, because every visitor can sign in as the same demo
+  user. Behind Render's proxy the address comes from `X-Forwarded-For`;
 - the app stops calling the model after 200 calls a day, UTC (`Ai:DailyCallBudget`), below the
   free limit, and answers 503 with a plain message instead;
 - a busy or refusing model also gives a 503 with the reason, never a raw error;

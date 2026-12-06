@@ -19,6 +19,12 @@ public sealed class AskController(AiHost host) : ControllerBase
     /// acting as you. The response holds the answer and the data from each tool it called.
     /// </summary>
     [HttpPost]
+    [EndpointSummary("Ask a question about airports in plain English")]
+    [EndpointDescription(
+        "An AI model answers using the MCP tools, acting as you, and the response holds its answer and the " +
+        "data from each tool it called. This runs on a small free daily allowance of AI calls shared by " +
+        "everyone, so please ask a few questions rather than many. Each address may ask a few a minute " +
+        "(429 past that); once the day's allowance is used up, or if the free model is busy, the answer is 503.")]
     [EnableRateLimiting(AskOptions.RateLimitPolicy)]
     [ProducesResponseType<AskResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

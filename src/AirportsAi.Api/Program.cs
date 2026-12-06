@@ -41,7 +41,7 @@ app.Services.InitialiseReferenceData();
 
 app.UseAuthentication();
 
-// After authentication, so limits can be counted per signed-in user.
+// After the forwarded headers, so limits are counted per real client address, not per proxy.
 app.UseRateLimiter();
 app.UseAuthorization();
 app.UsePresentationSwaggerUi();
