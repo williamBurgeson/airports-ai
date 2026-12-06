@@ -8,10 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Google.GenAI" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\AirportsAi.Application\AirportsAi.Application.csproj" />
     <ProjectReference Include="..\AirportsAi.Domain\AirportsAi.Domain.csproj" />
     <ProjectReference Include="..\AirportsAi.Infrastructure\AirportsAi.Infrastructure.csproj" />

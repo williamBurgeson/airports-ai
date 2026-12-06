@@ -4,13 +4,15 @@ Ask questions about the world's airports in plain English, such as "airports in 
 "airports within 50 miles of me" or "the most northerly airport in the world", and get an
 answer with a grid of results.
 
-**Status: under construction.** The server currently returns a holding message.
+**Status:** the back end is live (REST API, MCP server and the AI host behind `POST /api/ask`);
+the chat page is next.
 
-## Planned shape
+## Shape
 
 - **Front end:** Blazor WebAssembly chat page on GitHub Pages.
 - **Back end:** one ASP.NET Core app on Render (free tier), with three roles:
-  - `POST /ask`: the host. Runs the agent loop between the model and the tools.
+  - `POST /api/ask`: the AI host. Runs the loop between the model and the MCP tools.
+    `POST /api/ask/stream` does the same and sends each step as it happens.
   - `/mcp`: the MCP server. Offers the airport tools to any AI host.
   - `GET /api/...`: a plain REST API, the only part that reads the airport data.
 - **Model:** Gemini free tier.
@@ -96,6 +98,141 @@ document is at `/openapi/v1.json`, with two browsable references reading it: Swa
 - **Errors** are ProblemDetails. A 400 lists each problem against the query parameter it concerns,
   for example `territory[1]`.
 
+## MCP server
+
+At `/mcp`, using the official C# SDK over streamable HTTP. It needs a bearer token issued for the
+MCP server (audience `mcp`). Each tool calls the REST API over HTTP, as an MCP server in front of an
+existing API would, with a token made by exchanging the caller's: the same user and role, so an AI
+assistant can never see or do more than its user could.
+
+| Tool | For |
+|---|---|
+| `find_territories` | Codes for countries and territories by name, continent or parent territory |
+| `search_airports` | Airports by territory, continent, name or city, or a box, with sorting and paging |
+| `airports_near` | Airports nearest a point, optionally within a radius, with distances |
+| `extreme_airports` | The most northerly, southerly, easterly or westerly airports |
+| `get_airport` | An airport by its three-letter code |
+| `list_continents` | The continent codes the other tools take |
+
+All the tools are read-only. A request the API rejects comes back as a tool error the assistant
+can read, for example a territory code with three letters.
+
+### Trying the live MCP server
+
+The only thing to install is [Node.js](https://nodejs.org), on your own computer: the Inspector
+runs there and connects out to the server. The server itself needs nothing extra. Its address is
+`https://airports-ai.onrender.com/mcp`.
+
+1. **Wake the server and get a token.** Open
+   [airports-ai.onrender.com/swagger](https://airports-ai.onrender.com/swagger). It runs on a free
+   tier that sleeps when idle, so the first page can take up to a minute. Call
+   `POST /api/demo/token` with `{ "user": "alice", "audience": "mcp" }` and copy the `accessToken`.
+   The `mcp` audience matters: a token for the REST API is refused by the MCP server. Tokens last
+   an hour.
+2. **Connect the MCP Inspector**, the MCP equivalent of Swagger UI:
+   1. Run `npx @modelcontextprotocol/inspector`. It opens in the browser with some example servers.
+   2. **Clone** the `example-server-default` card, which already uses Streamable HTTP, then **Edit**
+      it: name it `airports-ai` and set the URL to `https://airports-ai.onrender.com/mcp`.
+   3. In the card's **Settings**, add the header `Authorization` with the value `Bearer <token>`.
+   4. Turn the card's switch on. It shows **Connected**, with the server name `airports-ai`.
+3. **Call the tools.** Open **Tools** in the top bar, pick a tool, fill in its form and run it:
+   - `extreme_airports` with direction `north` gives Alert (YLT), in Canada;
+   - `airports_near` with point `51.5`, `-0.13`, radius `50` and unit `miles` lists London's airports;
+   - `search_airports` with territory `FIN` gives a tool error saying codes have two letters, the
+     message an AI would read and correct.
+
+   The **Protocol** and **Network** tabs show the raw MCP messages.
+4. **Or chat with an AI that uses the tools**, if you have [Claude Code](https://claude.com/claude-code):
+   `claude mcp add --transport http airports-ai https://airports-ai.onrender.com/mcp --header "Authorization: Bearer <token>"`,
+   then start a new Claude Code session in the same folder and ask, for example, "what's the most
+   northerly airport in Finland?". When the token expires, `claude mcp remove airports-ai` and add
+   it again with a new one.
+
+If the Inspector reports 401, the token has expired or was pasted with a second `Bearer`. If it
+cannot connect at all, the server may still be waking: open the Swagger page again and retry.
+
+Running the app locally instead, the server is `http://localhost:59940/mcp`.
+
+Clients that only support the full MCP OAuth sign-in, rather than a token or header, cannot connect
+yet: the demo token issuer is not a full OAuth server.
+
+## Asking in plain English: `POST /api/ask`
+
+The app's own AI host. It needs a token like the rest of the API.
+
+```json
+{ "question": "Which airports are within 30 miles of me?", "location": { "latitude": 51.5, "longitude": -0.13 } }
+```
+
+1. The host exchanges the user's token for one issued for the MCP server, connects to it as the
+   user, and lists the tools.
+2. It sends the model (Gemini) the question, short instructions, the user's location if given, and
+   the tools' descriptions and schemas. The model never sees the token.
+3. The model asks for tool calls; the host runs them on the MCP server, which calls the REST API,
+   and sends the results back. This repeats, up to five rounds, until the model answers.
+4. The response holds the model's short answer and every tool call with the data it returned, so
+   a page can show the full results as a table. The answer is light Markdown (bold, italics and
+   short lists, never headings or tables), which the app renders natively:
+
+```json
+{ "answer": "There are 15 within 30 miles; the nearest is London City.",
+  "toolCalls": [ { "tool": "airports_near", "arguments": { ... }, "isError": false, "result": { "items": [ ... ] } } ] }
+```
+
+**Watching it happen: `POST /api/ask/stream`.** The same question, answered as server-sent events,
+so a page can show what is going on instead of a spinner:
+
+| Event | When | Data |
+|---|---|---|
+| `askingModel` | a try at calling the model starts | `{ "attempt": 1, "attempts": 5 }` |
+| `retryingModel` | a try failed; another follows after a pause | `{ "attempt": 1, "attempts": 5, "pauseSeconds": 1.4, "reason": "..." }` |
+| `callingTool` | the model has asked for a tool | `{ "tool": "airports_near", "arguments": { ... } }` |
+| `toolResult` | the tool has answered | one entry of `toolCalls`, as above |
+| `answer` | last, when all went well | the same as `POST /api/ask` returns |
+| `failed` | last, when the AI could not answer | problem details, as `POST /api/ask`'s 503 |
+
+The last event is not called `error`, because browsers' `EventSource` keeps that name for its own
+connection errors. Since `EventSource` only sends GETs, a page reads this POST with `fetch`.
+A streamed question may take 3 minutes in all (`Ask:StreamDeadlineSeconds`), against 90 seconds for
+`POST /api/ask`: someone who can see each step and retry can wait longer, and give up when they
+like. The model client is shared by every request, so it reports its tries and retries through
+`IAiProgress`, which finds the streamed request they belong to.
+
+**Keeping the free AI allowance safe.** Each question takes two to four calls to the model, from
+Gemini's free daily allowance, so:
+
+- each client address may ask 5 questions a minute (`Ask:QuestionsPerMinute`), with 429 past
+  that. The limit is per address, not per user, because every visitor can sign in as the same demo
+  user. Behind Render's proxy the address comes from `X-Forwarded-For`;
+- each client address may ask 40 questions a day (`Ask:QuestionsPerDay`), counted from its first
+  question. That is about 60% of the day's AI allowance, so no one visitor can use all of it;
+- the app stops calling the model after 200 calls a day, UTC (`Ai:DailyCallBudget`), below the
+  free limit, and answers 503 with a plain message instead;
+- a busy model is tried 5 times in all (`Gemini:RetryAttempts`), pausing about 1, 2, 4 and 8
+  seconds, each with up to a second added at random: Google's own defaults. Google's client would
+  do the same retrying itself, but out of sight and with no timeout, so its retries are turned off
+  and the app does them, logging each one. Each try counts against the daily budget;
+- each try may take 30 seconds (`Gemini:TimeoutSeconds`); Google's client has no timeout of its own;
+- a whole question may take 90 seconds, tool calls and retries included (`Ask:DeadlineSeconds`).
+  After that the answer is 503, so nobody is left waiting on a busy model. Raise it locally to step
+  through a question in the debugger;
+- a busy or refusing model also gives a 503 with the reason, never a raw error;
+- without `GEMINI_API_KEY` the app still runs, and `/api/ask` says the AI is not configured.
+
+These counts are held in memory, so they start again whenever the app restarts, including each
+time Render's free tier wakes it from sleep after 15 quiet minutes. An active visitor keeps the app
+awake, so their counts hold while they use it. Keeping counts across restarts would need an
+outside store such as Redis, which is more than a demo needs. Google's own free-tier quota is the
+final limit: past it, Gemini refuses and `/api/ask` answers 503. With no card on the account,
+nothing can be billed.
+
+The model sits behind `IChatClient` (Microsoft.Extensions.AI), registered in the Infrastructure
+layer. Switching to Claude or another provider changes that one registration.
+
+**Testing without spending quota.** The tests replace the model with a scripted fake. The real
+tool-calling loop, MCP server and REST API all run around it, so the tests prove the whole chain
+without calling Gemini.
+
 ## Permissions
 
 Every `/api` endpoint except the token endpoint needs a JWT; without one the API answers 401.
@@ -108,14 +245,27 @@ Every `/api` endpoint except the token endpoint needs a JWT; without one the API
     flight will need `[Authorize(Roles = "booker")]`, so Bob, or an AI acting for him, gets a 403.
   - `GET /api/demo/me` shows who a token belongs to. `GET /api/demo/booker-check` is protected
     as booking will be: Alice gets 200, Bob 403. It goes when booking arrives.
+  - Tokens are for one audience: `api` (the default: the REST API and `/api/ask`) or `mcp` (the
+    MCP server), chosen with `"audience"` in the request. Each service refuses the other's tokens.
 - **Checking:** standard ASP.NET Core JWT bearer authentication: signature, issuer, audience and
   expiry. The signing key comes from `appsettings.Development.json` locally and from the
   environment variable `DemoAuth__SigningKey` on the server; the app refuses to start without one.
 - **Where it lives:** in the API layer only, as attributes on the controllers. The application
   handlers never see a user.
-- **No token passthrough (planned).** The MCP server will exchange the token it is given for one
-  issued for the API (OAuth token exchange), rather than forwarding the user's own token. Tokens
-  never go to the model.
+- **On-behalf-of token exchange, never passthrough.** A service calling another never forwards
+  the token it was given. It exchanges it (OAuth token exchange, RFC 8693) for a short-lived token
+  issued for the next service, carrying the same user and role, with itself recorded in the `act`
+  claim:
+
+  ```
+  user ──api token──▶ /api/ask ──exchange──▶ mcp token ──▶ /mcp ──exchange──▶ api token ──▶ REST API
+                       act: airports-ai-host                    act: airports-ai-mcp-server (and the host inside it)
+  ```
+
+  So a leaked token works only at the one service it was issued for, and the API can tell a
+  call made through the AI from one made by the user directly. Here the demo issuer does the
+  exchange in the same app; with a real identity provider it would be a call to its token
+  endpoint, with each service proving who it is. Tokens never go to the model.
 
 ## Build order
 
@@ -125,7 +275,7 @@ Built from the back:
 2. REST API.
 3. Demo token issuer and permissions.
 4. MCP server, calling the REST API.
-5. `/ask` host with Gemini.
+5. `/api/ask` host with Gemini.
 6. Blazor chat page on GitHub Pages.
 7. CI/CD.
 

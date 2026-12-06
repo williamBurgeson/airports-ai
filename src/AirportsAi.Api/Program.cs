@@ -12,6 +12,9 @@ var port = Environment.GetEnvironmentVariable("PORT");
 if (!string.IsNullOrEmpty(port))
 {
     builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+
+    // The MCP tools call the REST API on the app's own port, unless told otherwise.
+    builder.Configuration["Mcp:ApiBaseUrl"] ??= $"http://localhost:{port}/";
 }
 
 // Render ends HTTPS at its proxy and forwards plain HTTP, saying in X-Forwarded-Proto and
@@ -36,13 +39,15 @@ app.UseForwardedHeaders();
 
 app.Services.InitialiseReferenceData();
 
-app.UseRateLimiter();
 app.UseAuthentication();
+
+// After the forwarded headers, so limits are counted per real client address, not per proxy.
+app.UseRateLimiter();
 app.UseAuthorization();
 app.UsePresentationSwaggerUi();
 
 // Kept out of the OpenAPI document, which describes the API itself.
-app.MapGet("/", () => "Airports AI server. The REST API is described at /swagger and /scalar; the AI chat endpoint is coming soon.")
+app.MapGet("/", () => "Airports AI server. The REST API is described at /swagger and /scalar; questions in plain English go to POST /api/ask.")
     .ExcludeFromDescription();
 
 // The front end calls this on page load to wake the server from sleep.
