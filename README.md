@@ -30,10 +30,16 @@ layers may reference which.
 | `AirportsAi.Domain` | nothing |
 | `AirportsAi.Application` | Domain |
 | `AirportsAi.Infrastructure` | Application, Domain |
-| `AirportsAi.Presentation` | Application, Domain |
+| `AirportsAi.Contracts` | nothing; the wire types the API and its clients share |
+| `AirportsAi.Presentation` | Application, Contracts, Domain |
 | `AirportsAi.Api` | all of the above; the ASP.NET Core app that is deployed |
 
-Each project has a test project under `test/`. Package versions are managed centrally in
+`AirportsAi.Contracts` holds the request, response and event types a client needs, starting with
+signing in and asking questions. The app references it rather than copying the types. Changes to
+it are additive only (new types, new optional fields), because an installed app keeps the
+contracts it was built with.
+
+Each server project has a test project under `test/`. Package versions are managed centrally in
 `Directory.Packages.props`.
 
 ## Data

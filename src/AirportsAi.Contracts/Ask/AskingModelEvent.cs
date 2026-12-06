@@ -1,4 +1,4 @@
-namespace AirportsAi.Presentation.Ask;
+namespace AirportsAi.Contracts.Ask;
 
 /// <summary>
 /// A try at calling the AI model is starting: try <see cref="Attempt"/> of at most <see cref="Attempts"/>.

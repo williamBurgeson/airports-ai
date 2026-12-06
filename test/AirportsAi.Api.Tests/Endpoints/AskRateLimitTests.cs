@@ -1,8 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using AirportsAi.Contracts.Auth;
 using AirportsAi.Presentation.Ask;
-using AirportsAi.Presentation.Responses;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;

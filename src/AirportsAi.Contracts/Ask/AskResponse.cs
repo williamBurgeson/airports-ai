@@ -1,4 +1,4 @@
-namespace AirportsAi.Presentation.Ask;
+namespace AirportsAi.Contracts.Ask;
 
 /// <summary>
 /// The model's answer, and every tool it called on the way, with the data each returned. A page

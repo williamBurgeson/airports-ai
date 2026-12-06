@@ -1,4 +1,4 @@
-namespace AirportsAi.Presentation.Responses;
+namespace AirportsAi.Contracts.Auth;
 
 /// <summary>
 /// A signed token for a demo user. Send it as <c>Authorization: Bearer {AccessToken}</c> to the

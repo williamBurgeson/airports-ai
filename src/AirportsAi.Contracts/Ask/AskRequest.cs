@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace AirportsAi.Presentation.Ask;
+namespace AirportsAi.Contracts.Ask;
 
 /// <summary>
 /// A question in plain English, with the user's location when they have shared it so the model

@@ -1,6 +1,7 @@
 using System.Net.ServerSentEvents;
 using System.Threading.Channels;
 using AirportsAi.Application.Ai;
+using AirportsAi.Contracts.Ask;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AirportsAi.Presentation.Ask;

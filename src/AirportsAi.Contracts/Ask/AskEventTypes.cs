@@ -1,4 +1,4 @@
-namespace AirportsAi.Presentation.Ask;
+namespace AirportsAi.Contracts.Ask;
 
 /// <summary>
 /// The kinds of event POST /api/ask/stream sends, in the order a question usually produces them.

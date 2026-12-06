@@ -1,5 +1,6 @@
 using AirportsAi.Api;
 using AirportsAi.Application;
+using AirportsAi.Contracts;
 using AirportsAi.Domain;
 using AirportsAi.Infrastructure;
 using AirportsAi.Presentation;
@@ -15,6 +16,12 @@ public class PresentationProjectDependencyTests
         typeof(PresentationAssemblyReferenceType)
             .Assembly
             .ShouldReference<ApplicationAssemblyReferenceType>("Presentation should depend on Application");
+
+    [Fact]
+    public void Presentation_Should_Depend_On_Contracts() =>
+        typeof(PresentationAssemblyReferenceType)
+            .Assembly
+            .ShouldReference<ContractsAssemblyReferenceType>("Presentation serves the contracts' types");
 
     [Fact]
     public void Presentation_Should_Depend_On_Domain() =>

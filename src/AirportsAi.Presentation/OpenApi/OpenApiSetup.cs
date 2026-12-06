@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
+using AirportsAi.Contracts.Auth;
 using AirportsAi.Presentation.Auth;
-using AirportsAi.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;

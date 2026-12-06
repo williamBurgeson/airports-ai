@@ -1,4 +1,4 @@
-namespace AirportsAi.Presentation.Requests;
+namespace AirportsAi.Contracts.Auth;
 
 /// <summary>
 /// Body of <c>POST /api/demo/token</c>: which demo user to sign in as, for example "alice" or "bob",

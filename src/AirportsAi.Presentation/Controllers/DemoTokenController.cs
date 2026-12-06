@@ -1,6 +1,5 @@
+using AirportsAi.Contracts.Auth;
 using AirportsAi.Presentation.Auth;
-using AirportsAi.Presentation.Requests;
-using AirportsAi.Presentation.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

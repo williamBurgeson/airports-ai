@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace AirportsAi.Presentation.Ask;
+namespace AirportsAi.Contracts.Ask;
 
 /// <summary>
 /// One tool the model called: its name and arguments, and what came back. When the call failed,

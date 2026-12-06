@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AirportsAi.Api.Tests.Fakes;
 using AirportsAi.Application.Ai;
-using AirportsAi.Presentation.Ask;
+using AirportsAi.Contracts.Ask;
 using AwesomeAssertions;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;

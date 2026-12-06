@@ -1,4 +1,4 @@
-namespace AirportsAi.Presentation.Ask;
+namespace AirportsAi.Contracts.Ask;
 
 /// <summary>
 /// Try <see cref="Attempt"/> of at most <see cref="Attempts"/> failed for the given reason; the

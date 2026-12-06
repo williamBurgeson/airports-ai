@@ -1,5 +1,5 @@
 using System.Text.Json;
-using AirportsAi.Presentation.Requests;
+using AirportsAi.Contracts.Auth;
 using AwesomeAssertions;
 
 namespace AirportsAi.Api.Tests.Endpoints;
