@@ -12,6 +12,9 @@ var port = Environment.GetEnvironmentVariable("PORT");
 if (!string.IsNullOrEmpty(port))
 {
     builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+
+    // The MCP tools call the REST API on the app's own port, unless told otherwise.
+    builder.Configuration["Mcp:ApiBaseUrl"] ??= $"http://localhost:{port}/";
 }
 
 // Render ends HTTPS at its proxy and forwards plain HTTP, saying in X-Forwarded-Proto and

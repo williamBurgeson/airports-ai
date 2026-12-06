@@ -96,6 +96,35 @@ document is at `/openapi/v1.json`, with two browsable references reading it: Swa
 - **Errors** are ProblemDetails. A 400 lists each problem against the query parameter it concerns,
   for example `territory[1]`.
 
+## MCP server
+
+At `/mcp`, using the official C# SDK over streamable HTTP. It needs the same bearer token as the
+REST API. Each tool calls the REST API over HTTP with the caller's token, as an MCP server in front
+of an existing API would, so an AI assistant can never see or do more than its user could.
+
+| Tool | For |
+|---|---|
+| `find_territories` | Codes for countries and territories by name, continent or parent territory |
+| `search_airports` | Airports by territory, continent, name or city, or a box, with sorting and paging |
+| `airports_near` | Airports nearest a point, optionally within a radius, with distances |
+| `extreme_airports` | The most northerly, southerly, easterly or westerly airports |
+| `get_airport` | An airport by its three-letter code |
+| `list_continents` | The continent codes the other tools take |
+
+All the tools are read-only. A request the API rejects comes back as a tool error the assistant
+can read, for example a territory code with three letters.
+
+**Trying it** (get a token from `POST /api/demo/token` first; tokens last an hour):
+
+- **MCP Inspector**, the MCP equivalent of Swagger UI: run `npx @modelcontextprotocol/inspector`,
+  choose Streamable HTTP, enter `https://airports-ai.onrender.com/mcp` and add the header
+  `Authorization: Bearer <token>`.
+- **Claude Code**, to chat with an AI using these tools:
+  `claude mcp add --transport http airports-ai https://airports-ai.onrender.com/mcp --header "Authorization: Bearer <token>"`.
+
+Clients that only support the full MCP OAuth sign-in, rather than a token or header, cannot connect
+yet: the demo token issuer is not a full OAuth server.
+
 ## Permissions
 
 Every `/api` endpoint except the token endpoint needs a JWT; without one the API answers 401.
@@ -113,9 +142,9 @@ Every `/api` endpoint except the token endpoint needs a JWT; without one the API
   environment variable `DemoAuth__SigningKey` on the server; the app refuses to start without one.
 - **Where it lives:** in the API layer only, as attributes on the controllers. The application
   handlers never see a user.
-- **No token passthrough (planned).** The MCP server will exchange the token it is given for one
-  issued for the API (OAuth token exchange), rather than forwarding the user's own token. Tokens
-  never go to the model.
+- **Token passthrough, for now.** The MCP server forwards the caller's token to the REST API. The
+  next step is OAuth token exchange: swapping it for a token issued for the API, carrying the
+  same user and role. Tokens never go to the model.
 
 ## Build order
 
