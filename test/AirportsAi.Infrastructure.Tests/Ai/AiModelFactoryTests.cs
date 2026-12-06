@@ -18,6 +18,16 @@ public class AiModelFactoryTests
             .Should().BeOfType<GuardedChatClient>();
 
     [Fact]
+    public void With_A_Fallback_Model_Calls_Overflow_From_One_Guarded_Model_To_The_Other() =>
+        Model(new()
+            {
+                [GeminiOptions.ApiKeySetting] = "test-key",
+                ["Gemini:Model"] = "test-model",
+                ["Gemini:FallbackModel"] = "test-fallback-model",
+            })
+            .Should().BeOfType<OverflowChatClient>();
+
+    [Fact]
     public void Without_A_Key_The_App_Gets_The_Stand_In_That_Says_So() =>
         Model(new() { ["Gemini:Model"] = "test-model" }).Should().BeOfType<NotConfiguredChatClient>();
 
@@ -45,7 +55,7 @@ public class AiModelFactoryTests
         gemini.ApiKey.Should().Be("test-key");
         gemini.CallSettings().Attempts.Should().Be(2);
         gemini.CallSettings().TimeoutPerAttempt.Should().Be(TimeSpan.FromSeconds(45));
-        services.GetRequiredService<AiCallBudget>().DailyCalls.Should().Be(7);
+        services.GetRequiredService<IOptions<AiOptions>>().Value.DailyCallBudget.Should().Be(7);
     }
 
     [Fact]
@@ -54,7 +64,7 @@ public class AiModelFactoryTests
         using var services = Services(new() { ["Gemini:Model"] = "test-model" });
 
         services.GetRequiredService<IOptions<GeminiOptions>>().Value.CallSettings().Should().Be(AiCallSettings.Default);
-        services.GetRequiredService<AiCallBudget>().DailyCalls.Should().Be(200);
+        services.GetRequiredService<IOptions<AiOptions>>().Value.DailyCallBudget.Should().Be(new AiOptions().DailyCallBudget);
     }
 
     private static IChatClient Model(Dictionary<string, string?> settings)
