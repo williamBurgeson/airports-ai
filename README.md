@@ -12,7 +12,7 @@ answer with a grid of results.
 - **Back end:** one ASP.NET Core app on Render (free tier), with three roles:
   - `POST /ask`: the host. Runs the agent loop between the model and the tools.
   - `/mcp`: the MCP server. Offers the airport tools to any AI host.
-  - `GET /airports...`: a plain REST API, the only part that reads the airport data.
+  - `GET /api/...`: a plain REST API, the only part that reads the airport data.
 - **Model:** Gemini free tier.
 
 The MCP server calls the REST API over HTTP, as it would call an existing API in a real
@@ -34,20 +34,88 @@ layers may reference which.
 Each project has a test project under `test/`. Package versions are managed centrally in
 `Directory.Packages.props`.
 
-## Permissions (planned)
+## Data
 
-The REST API is the only place permissions are decided. The MCP server acts on the user's
-behalf, so the AI can never see more than the user could.
+- **Source:** airports, territories and continents from three JSON files, embedded in
+  `AirportsAi.Infrastructure`.
+- **Store:** EF Core on an in-memory SQLite database. At startup the schema is built from the
+  model with `EnsureCreated()` and filled from the JSON, so bad data stops the app before it
+  serves a request. Nothing is written to disk; the data is rebuilt on every start.
+- **No migrations yet.** Migrations change a database that already holds data; this one is new
+  on every start. They come with a persistent database, generated for its provider.
+- **Read repositories** return DTOs. Filtering, sorting and paging run in the database, so only
+  the requested page is loaded. Searches by distance narrow the airports to a box around the
+  centre in the database, then work out exact distances in memory on what is left.
+- **Name searches** ignore case and accents, using search columns filled when the data is loaded.
+- **Seeing the SQL:** off by default.
+  - In the app, set the log level of `Microsoft.EntityFrameworkCore.Database.Command` to
+    `Information`, in `appsettings` or as the environment variable
+    `Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command`. Startup then logs the
+    seeding inserts too.
+  - In the repository tests, set the environment variable `AIRPORTSAI_LOG_SQL` to `true`; each
+    test's SQL appears in its own output.
+- **Known data quirk:** 14 airport codes are shared by two different airports in the source
+  data, so looking up a code can return two airports.
 
-- **Validation** uses standard ASP.NET Core JWT bearer authentication on the REST API.
-- **Issuing** uses a demo issuer, `POST /demo/token`, standing in for an SSO provider. It
-  authenticates nobody. The chat page has a "sign in as" dropdown, for example:
-  - Alice: sees all airports;
-  - Bob: Europe only;
-  - Anonymous: no token, so the API refuses.
-- **No token passthrough.** In production the MCP server would exchange the token it was
-  given for one issued for the API (OAuth token exchange), rather than forwarding the user's
-  own token. Tokens never go to the model.
+## Queries
+
+- **One MediatR query per read operation**, in `AirportsAi.Application/Queries`, each with its
+  handler and a FluentValidation validator.
+- **Validation runs before every handler**, as a MediatR pipeline behaviour. A request that fails
+  never reaches the repository.
+- **Handlers return FluentResults `Result<T>`** rather than throwing for expected failures,
+  such as a `ValidationError` listing each problem against its property.
+- **Looking up an unknown code is not an error.** It succeeds with an empty list (airports) or
+  null (territories, continents); each caller decides what absence means, for example a 404 from
+  the REST API. `NotFoundError` is kept for cases where something must exist.
+- **MediatR licence:** MediatR 15 needs a licence key (the community licence is free). Put it in
+  user secrets as `MediatR:LicenseKey`, or in the environment variable `MediatR__LicenseKey` or
+  `MEDIATR_LICENSE_KEY`. Without one it still runs, but logs a licence warning.
+
+## REST API
+
+Controllers in `AirportsAi.Presentation`, each sending a query through MediatR. The OpenAPI
+document is at `/openapi/v1.json`, with two browsable references reading it: Swagger UI at
+`/swagger` and Scalar at `/scalar`.
+
+| Route | Returns |
+|---|---|
+| `GET /api/airports` | Airports matching `code`, `territory`, `continent`, a box (`minLat`, `maxLat`, `minLon`, `maxLon`) and `name` |
+| `GET /api/airports/near?lat=&lon=` | Airports nearest the point first, optionally within `radius` in `unit` (`kilometres`, `miles`, `nauticalMiles`) |
+| `GET /api/airports/{code}` | The airports with the code, or 404 |
+| `GET /api/territories` | Territories matching `code`, `continent`, `parent` and `name` |
+| `GET /api/territories/{code}` | The territory, or 404 |
+| `GET /api/continents` | All continents |
+| `GET /api/continents/intersecting?minLat=&maxLat=&minLon=&maxLon=` | Continents overlapping the box |
+| `GET /api/continents/{code}` | The continent, or 404 |
+
+- **Lists repeat the parameter:** `?territory=FI&territory=SE`.
+- **Sorting:** `sort=territoryName,-name`; a minus sign sorts descending.
+- **Paging:** `pageIndex` (from 0) and `pageSize` (1 to 500, default 50). Paged responses include
+  `totalCount`, `pageNumber` and `totalPages`.
+- **Errors** are ProblemDetails. A 400 lists each problem against the query parameter it concerns,
+  for example `territory[1]`.
+
+## Permissions
+
+Every `/api` endpoint except the token endpoint needs a JWT; without one the API answers 401.
+
+- **Issuing:** `POST /api/demo/token` with `{ "user": "alice" }` or `{ "user": "bob" }` returns a
+  token signed with HMAC-SHA256, valid for an hour. It stands in for an identity provider and
+  authenticates nobody.
+  - Alice is a `booker`; Bob is a `viewer`. Both can read everything.
+  - The role travels in the token's `role` claim, ready for the write side: booking a charter
+    flight will need `[Authorize(Roles = "booker")]`, so Bob, or an AI acting for him, gets a 403.
+  - `GET /api/demo/me` shows who a token belongs to. `GET /api/demo/booker-check` is protected
+    as booking will be: Alice gets 200, Bob 403. It goes when booking arrives.
+- **Checking:** standard ASP.NET Core JWT bearer authentication: signature, issuer, audience and
+  expiry. The signing key comes from `appsettings.Development.json` locally and from the
+  environment variable `DemoAuth__SigningKey` on the server; the app refuses to start without one.
+- **Where it lives:** in the API layer only, as attributes on the controllers. The application
+  handlers never see a user.
+- **No token passthrough (planned).** The MCP server will exchange the token it is given for one
+  issued for the API (OAuth token exchange), rather than forwarding the user's own token. Tokens
+  never go to the model.
 
 ## Build order
 
@@ -55,9 +123,9 @@ Built from the back:
 
 1. Airport logic and its tests.
 2. REST API.
-3. MCP server, calling the REST API.
-4. `/ask` host with Gemini.
-5. Demo token issuer and permissions.
+3. Demo token issuer and permissions.
+4. MCP server, calling the REST API.
+5. `/ask` host with Gemini.
 6. Blazor chat page on GitHub Pages.
 7. CI/CD.
 
