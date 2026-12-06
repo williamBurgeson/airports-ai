@@ -204,10 +204,15 @@ Gemini's free daily allowance, so:
 - each client address may ask 5 questions a minute (`Ask:QuestionsPerMinute`), with 429 past
   that. The limit is per address, not per user, because every visitor can sign in as the same demo
   user. Behind Render's proxy the address comes from `X-Forwarded-For`;
-- each client address may ask 40 questions a day (`Ask:QuestionsPerDay`), counted from its first
+- each client address may ask 90 questions a day (`Ask:QuestionsPerDay`), counted from its first
   question. That is about 60% of the day's AI allowance, so no one visitor can use all of it;
-- the app stops calling the model after 200 calls a day, UTC (`Ai:DailyCallBudget`), below the
-  free limit, and answers 503 with a plain message instead;
+- the app stops calling the model after 450 calls a day (`Ai:DailyCallBudget`), below the
+  free limit of 500 for Gemini 3.5 Flash-Lite (`Gemini:Model`), and answers 503 with a plain
+  message instead. Days run midnight to midnight Pacific time, as Google's free-tier days do;
+- when Google refuses a call for going over a limit, it says how long to wait. A short wait, as
+  for the per-minute limit (15 calls a minute), is waited out and the call tried again. The daily
+  limit is not: the app stops calling for the rest of the day, even if its own count, which starts
+  again after a restart, thought there were calls left;
 - a busy model is tried 5 times in all (`Gemini:RetryAttempts`), pausing about 1, 2, 4 and 8
   seconds, each with up to a second added at random: Google's own defaults. Google's client would
   do the same retrying itself, but out of sight and with no timeout, so its retries are turned off

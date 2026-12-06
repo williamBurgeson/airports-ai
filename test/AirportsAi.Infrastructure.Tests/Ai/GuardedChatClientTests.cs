@@ -101,6 +101,50 @@ public class GuardedChatClientTests
     }
 
     [Fact]
+    public async Task A_Daily_Limit_Is_Not_Tried_Again_And_Ends_Todays_Budget()
+    {
+        var model = new ScriptedModel(
+            _ => throw new ClientError(QuotaRefusalTests.DailyLimitMessage, 429, "RESOURCE_EXHAUSTED", null!),
+            Answer);
+        var budget = new AiCallBudget(100, TimeProvider.System);
+
+        var call = () => new GuardedChatClient(model, budget, ThreeTries)
+            .GetResponseAsync("hello", cancellationToken: TestContext.Current.CancellationToken);
+
+        await call.Should().ThrowAsync<AiUnavailableException>();
+        model.Calls.Should().Be(1);
+        budget.TryTake().Should().BeFalse("Google's day is over, so ours is too");
+    }
+
+    [Fact]
+    public async Task A_Short_Wait_Google_Asks_For_Is_Waited_Out_Then_Tried_Again()
+    {
+        var model = new ScriptedModel(
+            _ => throw new ClientError(QuotaRefusalTests.PerMinuteLimitMessage("0.05s"), 429, "RESOURCE_EXHAUSTED", null!),
+            Answer);
+
+        var response = await Guarded(model, settings: ThreeTries with { MaxPause = TimeSpan.FromSeconds(1) })
+            .GetResponseAsync("hello", cancellationToken: TestContext.Current.CancellationToken);
+
+        response.Text.Should().Be("ok");
+        model.Calls.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task A_Wait_Longer_Than_The_Longest_Pause_Is_Not_Waited_Out()
+    {
+        var model = new ScriptedModel(
+            _ => throw new ClientError(QuotaRefusalTests.PerMinuteLimitMessage("120s"), 429, "RESOURCE_EXHAUSTED", null!),
+            Answer);
+
+        var call = () => Guarded(model, settings: ThreeTries with { MaxPause = TimeSpan.FromSeconds(60) })
+            .GetResponseAsync("hello", cancellationToken: TestContext.Current.CancellationToken);
+
+        await call.Should().ThrowAsync<AiUnavailableException>();
+        model.Calls.Should().Be(1);
+    }
+
+    [Fact]
     public async Task Each_Try_And_Retry_Is_Reported_As_Progress()
     {
         var progress = new RecordingProgress();

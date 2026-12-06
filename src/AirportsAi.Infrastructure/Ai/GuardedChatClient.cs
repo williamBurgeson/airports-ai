@@ -53,7 +53,20 @@ public sealed class GuardedChatClient(
                     ? $"The AI model did not answer within {_settings.TimeoutPerAttempt.TotalSeconds:0} seconds."
                     : $"The AI model could not answer: {ex.Message}";
 
-                if (attempt >= _settings.Attempts || !(timedOut || IsRetryable(ex)))
+                // Over a free-tier limit, Google says how long to wait. The daily limit lasts until
+                // midnight Pacific, and so does today's budget; a wait longer than our longest pause
+                // is not worth waiting out either.
+                var refusal = QuotaRefusal.From(ex);
+                if (refusal is { IsDailyLimit: true })
+                {
+                    budget.UseUpToday();
+                }
+
+                var giveUp = attempt >= _settings.Attempts
+                    || !(timedOut || IsRetryable(ex))
+                    || refusal is { IsDailyLimit: true }
+                    || refusal?.RetryAfter > _settings.MaxPause;
+                if (giveUp)
                 {
                     throw new AiUnavailableException(
                         attempt > 1 ? $"{reason} (tried {attempt} times)" : reason,
@@ -61,6 +74,11 @@ public sealed class GuardedChatClient(
                 }
 
                 var pause = _settings.PauseBefore(attempt);
+                if (refusal?.RetryAfter > pause)
+                {
+                    pause = refusal.RetryAfter.Value;
+                }
+
                 _logger.LogWarning(
                     "AI model call {Attempt} of {Attempts} failed ({Reason}); trying again in {Pause:0.0} seconds.",
                     attempt, _settings.Attempts, reason, pause.TotalSeconds);

@@ -54,7 +54,7 @@ public class AiModelFactoryTests
         using var services = Services(new() { ["Gemini:Model"] = "test-model" });
 
         services.GetRequiredService<IOptions<GeminiOptions>>().Value.CallSettings().Should().Be(AiCallSettings.Default);
-        services.GetRequiredService<AiCallBudget>().DailyCalls.Should().Be(200);
+        services.GetRequiredService<AiCallBudget>().DailyCalls.Should().Be(new AiOptions().DailyCallBudget);
     }
 
     private static IChatClient Model(Dictionary<string, string?> settings)

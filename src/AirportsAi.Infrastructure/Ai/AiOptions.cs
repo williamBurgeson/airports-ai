@@ -8,8 +8,8 @@ public sealed class AiOptions
     public const string SectionName = "Ai";
 
     /// <summary>
-    /// Calls to the model allowed per day (UTC), kept a little under the provider's free daily
-    /// limit. One question usually takes two to four calls.
+    /// Calls to the model allowed per day, kept a little under the provider's free daily limit:
+    /// 500 for Gemini 3.5 Flash-Lite. One question usually takes two to four calls.
     /// </summary>
-    public int DailyCallBudget { get; init; } = 200;
+    public int DailyCallBudget { get; init; } = 450;
 }

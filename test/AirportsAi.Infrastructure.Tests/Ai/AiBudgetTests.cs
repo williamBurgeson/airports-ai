@@ -18,7 +18,20 @@ public class AiBudgetTests
     }
 
     [Fact]
-    public void The_Budget_Starts_Again_On_A_New_Day()
+    public void The_Budget_Starts_Again_At_Midnight_Pacific_Time_As_Googles_Does()
+    {
+        // 23:59 on 5 December in California is 07:59 on 6 December UTC.
+        var clock = new SettableTimeProvider(new DateTimeOffset(2026, 12, 6, 7, 59, 0, TimeSpan.Zero));
+        var budget = new AiCallBudget(1, clock);
+        budget.TryTake();
+
+        clock.Now = clock.Now.AddMinutes(2);
+
+        budget.TryTake().Should().BeTrue();
+    }
+
+    [Fact]
+    public void The_Budget_Does_Not_Start_Again_At_Midnight_UTC()
     {
         var clock = new SettableTimeProvider(new DateTimeOffset(2026, 12, 6, 23, 59, 0, TimeSpan.Zero));
         var budget = new AiCallBudget(1, clock);
@@ -26,6 +39,19 @@ public class AiBudgetTests
 
         clock.Now = clock.Now.AddMinutes(2);
 
+        budget.TryTake().Should().BeFalse("it is still 6 December in California");
+    }
+
+    [Fact]
+    public void Using_Up_Today_Refuses_The_Rest_Of_The_Day_Then_Starts_Again_Tomorrow()
+    {
+        var clock = new SettableTimeProvider(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
+        var budget = new AiCallBudget(100, clock);
+
+        budget.UseUpToday();
+
+        budget.TryTake().Should().BeFalse();
+        clock.Now = clock.Now.AddDays(1);
         budget.TryTake().Should().BeTrue();
     }
 
