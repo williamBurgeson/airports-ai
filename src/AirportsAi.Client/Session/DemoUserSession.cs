@@ -4,9 +4,10 @@ namespace AirportsAi.Client.Session;
 
 /// <summary>
 /// Signs in to the API's demo token endpoint, which stands in for a real identity provider, and
-/// keeps the token until shortly before it expires. Alice unless told otherwise.
+/// keeps the token until shortly before it expires, in the token store so that it outlives the
+/// app. Alice unless told otherwise.
 /// </summary>
-public sealed class DemoUserSession(IAirportsApi api, TimeProvider timeProvider) : IUserSession
+public sealed class DemoUserSession(IAirportsApi api, ITokenStore store, TimeProvider timeProvider) : IUserSession
 {
     public const string DefaultUser = "alice";
 
@@ -15,6 +16,7 @@ public sealed class DemoUserSession(IAirportsApi api, TimeProvider timeProvider)
 
     private readonly SemaphoreSlim _signingIn = new(1, 1);
     private DemoTokenResponse? _token;
+    private bool _loaded;
 
     public string User { get; set; } = DefaultUser;
 
@@ -23,12 +25,19 @@ public sealed class DemoUserSession(IAirportsApi api, TimeProvider timeProvider)
         await _signingIn.WaitAsync(cancellationToken);
         try
         {
-            if (_token is null || _token.User != User || _token.ExpiresAt - RenewBeforeExpiry <= timeProvider.GetUtcNow())
+            if (!_loaded)
             {
-                _token = await api.SignInAsync(User, cancellationToken);
+                _token = await store.LoadAsync(cancellationToken);
+                _loaded = true;
             }
 
-            return _token.AccessToken;
+            if (!IsGood(_token))
+            {
+                _token = await api.SignInAsync(User, cancellationToken);
+                await store.SaveAsync(_token, cancellationToken);
+            }
+
+            return _token!.AccessToken;
         }
         finally
         {
@@ -36,5 +45,21 @@ public sealed class DemoUserSession(IAirportsApi api, TimeProvider timeProvider)
         }
     }
 
-    public void ForgetToken() => _token = null;
+    public async Task ForgetTokenAsync(CancellationToken cancellationToken = default)
+    {
+        await _signingIn.WaitAsync(cancellationToken);
+        try
+        {
+            _token = null;
+            _loaded = true;
+            await store.ClearAsync(cancellationToken);
+        }
+        finally
+        {
+            _signingIn.Release();
+        }
+    }
+
+    private bool IsGood(DemoTokenResponse? token) =>
+        token is not null && token.User == User && token.ExpiresAt - RenewBeforeExpiry > timeProvider.GetUtcNow();
 }

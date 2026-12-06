@@ -1,4 +1,6 @@
+using AirportsAi.App.Hybrid.Services;
 using AirportsAi.Client;
+using AirportsAi.Client.Session;
 using Microsoft.Extensions.Logging;
 using MudBlazor.Services;
 
@@ -18,8 +20,11 @@ public static class MauiProgram
 
 		builder.Services.AddMauiBlazorWebView();
 
-		// The same shared client and view models as the XAML app, drawn with MudBlazor.
+		// The same shared client and view models as the XAML app, drawn with MudBlazor. The token is
+		// kept in secure storage, so it outlives the app.
 		builder.Services.AddMudServices();
+		builder.Services.AddSingleton(SecureStorage.Default);
+		builder.Services.AddSingleton<ITokenStore, SecureStorageTokenStore>();
 		builder.Services.AddAirportsClient();
 
 #if DEBUG

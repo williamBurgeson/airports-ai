@@ -84,7 +84,7 @@ public sealed partial class ChatViewModel : ObservableObject
         }
         catch (AirportsApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized && signInAgainIfRefused)
         {
-            _session.ForgetToken();
+            await _session.ForgetTokenAsync(cancellationToken);
             await AnswerAsync(request, reply, signInAgainIfRefused: false, cancellationToken);
         }
     }

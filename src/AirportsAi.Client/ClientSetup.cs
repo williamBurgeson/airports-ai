@@ -6,7 +6,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace AirportsAi.Client;
 
 /// <summary>
-/// Registers the app's shared services, for each app head to call from its own start-up.
+/// Registers the app's shared services, for each app head to call from its own start-up. A head
+/// with somewhere safe to keep the token registers its own <see cref="ITokenStore"/> first.
 /// </summary>
 public static class ClientSetup
 {
@@ -22,6 +23,7 @@ public static class ClientSetup
         });
 
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<ITokenStore, InMemoryTokenStore>();
         services.AddSingleton<IUserSession, DemoUserSession>();
         services.AddTransient<ChatViewModel>();
 

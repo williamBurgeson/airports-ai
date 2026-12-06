@@ -16,7 +16,7 @@ public interface IUserSession
     Task<string> GetAccessTokenAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Drops the token, for when the API refused it, so the next call signs in afresh.
+    /// Drops the token, kept or not, for when the API refused it, so the next call signs in afresh.
     /// </summary>
-    void ForgetToken();
+    Task ForgetTokenAsync(CancellationToken cancellationToken = default);
 }

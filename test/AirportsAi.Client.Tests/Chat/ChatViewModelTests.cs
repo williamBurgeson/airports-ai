@@ -22,7 +22,7 @@ public class ChatViewModelTests
     private readonly ScriptedApi _api = new();
     private readonly ChatViewModel _chat;
 
-    public ChatViewModelTests() => _chat = new ChatViewModel(_api, new DemoUserSession(_api, TimeProvider.System));
+    public ChatViewModelTests() => _chat = new ChatViewModel(_api, new DemoUserSession(_api, new InMemoryTokenStore(), TimeProvider.System));
 
     [Fact]
     public async Task A_Question_And_Its_Answer_Join_The_Chat()

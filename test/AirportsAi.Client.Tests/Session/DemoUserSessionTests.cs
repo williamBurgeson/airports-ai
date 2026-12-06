@@ -7,13 +7,14 @@ namespace AirportsAi.Client.Tests.Session;
 public class DemoUserSessionTests
 {
     private readonly SettableTimeProvider _clock = new(new DateTimeOffset(2026, 12, 7, 10, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryTokenStore _store = new();
     private readonly ScriptedApi _api;
     private readonly DemoUserSession _session;
 
     public DemoUserSessionTests()
     {
         _api = new ScriptedApi(_clock);
-        _session = new DemoUserSession(_api, _clock);
+        _session = new DemoUserSession(_api, _store, _clock);
     }
 
     [Fact]
@@ -44,9 +45,57 @@ public class DemoUserSessionTests
     {
         await _session.GetAccessTokenAsync(TestContext.Current.CancellationToken);
 
-        _session.ForgetToken();
+        await _session.ForgetTokenAsync(TestContext.Current.CancellationToken);
 
         (await _session.GetAccessTokenAsync(TestContext.Current.CancellationToken)).Should().Be("token-2");
+        (await _store.LoadAsync(TestContext.Current.CancellationToken))!.AccessToken.Should().Be("token-2");
+    }
+
+    [Fact]
+    public async Task Keeps_The_Token_It_Signs_In_With()
+    {
+        await _session.GetAccessTokenAsync(TestContext.Current.CancellationToken);
+
+        (await _store.LoadAsync(TestContext.Current.CancellationToken))!.AccessToken.Should().Be("token-1");
+    }
+
+    [Fact]
+    public async Task A_Kept_Token_Is_Used_Without_Signing_In_After_A_Restart()
+    {
+        await _session.GetAccessTokenAsync(TestContext.Current.CancellationToken);
+        var afterRestart = new DemoUserSession(_api, _store, _clock);
+
+        (await afterRestart.GetAccessTokenAsync(TestContext.Current.CancellationToken)).Should().Be("token-1");
+        _api.SignIns.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_Kept_Token_That_Has_Expired_Is_Replaced()
+    {
+        await _session.GetAccessTokenAsync(TestContext.Current.CancellationToken);
+        _clock.Now = _clock.Now.AddHours(2);
+        var afterRestart = new DemoUserSession(_api, _store, _clock);
+
+        (await afterRestart.GetAccessTokenAsync(TestContext.Current.CancellationToken)).Should().Be("token-2");
+    }
+
+    [Fact]
+    public async Task A_Kept_Token_For_Another_User_Is_Replaced()
+    {
+        await _session.GetAccessTokenAsync(TestContext.Current.CancellationToken);
+        var afterRestart = new DemoUserSession(_api, _store, _clock) { User = "bob" };
+
+        (await afterRestart.GetAccessTokenAsync(TestContext.Current.CancellationToken)).Should().Be("token-2");
+    }
+
+    [Fact]
+    public async Task Forgetting_Clears_The_Kept_Token()
+    {
+        await _session.GetAccessTokenAsync(TestContext.Current.CancellationToken);
+
+        await _session.ForgetTokenAsync(TestContext.Current.CancellationToken);
+
+        (await _store.LoadAsync(TestContext.Current.CancellationToken)).Should().BeNull();
     }
 
     [Fact]
