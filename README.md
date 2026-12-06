@@ -96,6 +96,61 @@ document is at `/openapi/v1.json`, with two browsable references reading it: Swa
 - **Errors** are ProblemDetails. A 400 lists each problem against the query parameter it concerns,
   for example `territory[1]`.
 
+## MCP server
+
+At `/mcp`, using the official C# SDK over streamable HTTP. It needs the same bearer token as the
+REST API. Each tool calls the REST API over HTTP with the caller's token, as an MCP server in front
+of an existing API would, so an AI assistant can never see or do more than its user could.
+
+| Tool | For |
+|---|---|
+| `find_territories` | Codes for countries and territories by name, continent or parent territory |
+| `search_airports` | Airports by territory, continent, name or city, or a box, with sorting and paging |
+| `airports_near` | Airports nearest a point, optionally within a radius, with distances |
+| `extreme_airports` | The most northerly, southerly, easterly or westerly airports |
+| `get_airport` | An airport by its three-letter code |
+| `list_continents` | The continent codes the other tools take |
+
+All the tools are read-only. A request the API rejects comes back as a tool error the assistant
+can read, for example a territory code with three letters.
+
+### Trying the live MCP server
+
+The only thing to install is [Node.js](https://nodejs.org), on your own computer: the Inspector
+runs there and connects out to the server. The server itself needs nothing extra. Its address is
+`https://airports-ai.onrender.com/mcp`.
+
+1. **Wake the server and get a token.** Open
+   [airports-ai.onrender.com/swagger](https://airports-ai.onrender.com/swagger). It runs on a free
+   tier that sleeps when idle, so the first page can take up to a minute. Call
+   `POST /api/demo/token` with `{ "user": "alice" }` and copy the `accessToken`. Tokens last an hour.
+2. **Connect the MCP Inspector**, the MCP equivalent of Swagger UI:
+   1. Run `npx @modelcontextprotocol/inspector`. It opens in the browser with some example servers.
+   2. **Clone** the `example-server-default` card, which already uses Streamable HTTP, then **Edit**
+      it: name it `airports-ai` and set the URL to `https://airports-ai.onrender.com/mcp`.
+   3. In the card's **Settings**, add the header `Authorization` with the value `Bearer <token>`.
+   4. Turn the card's switch on. It shows **Connected**, with the server name `airports-ai`.
+3. **Call the tools.** Open **Tools** in the top bar, pick a tool, fill in its form and run it:
+   - `extreme_airports` with direction `north` gives Alert (YLT), in Canada;
+   - `airports_near` with point `51.5`, `-0.13`, radius `50` and unit `miles` lists London's airports;
+   - `search_airports` with territory `FIN` gives a tool error saying codes have two letters, the
+     message an AI would read and correct.
+
+   The **Protocol** and **Network** tabs show the raw MCP messages.
+4. **Or chat with an AI that uses the tools**, if you have [Claude Code](https://claude.com/claude-code):
+   `claude mcp add --transport http airports-ai https://airports-ai.onrender.com/mcp --header "Authorization: Bearer <token>"`,
+   then start a new Claude Code session in the same folder and ask, for example, "what's the most
+   northerly airport in Finland?". When the token expires, `claude mcp remove airports-ai` and add
+   it again with a new one.
+
+If the Inspector reports 401, the token has expired or was pasted with a second `Bearer`. If it
+cannot connect at all, the server may still be waking: open the Swagger page again and retry.
+
+Running the app locally instead, the server is `http://localhost:59940/mcp`.
+
+Clients that only support the full MCP OAuth sign-in, rather than a token or header, cannot connect
+yet: the demo token issuer is not a full OAuth server.
+
 ## Permissions
 
 Every `/api` endpoint except the token endpoint needs a JWT; without one the API answers 401.
@@ -113,9 +168,9 @@ Every `/api` endpoint except the token endpoint needs a JWT; without one the API
   environment variable `DemoAuth__SigningKey` on the server; the app refuses to start without one.
 - **Where it lives:** in the API layer only, as attributes on the controllers. The application
   handlers never see a user.
-- **No token passthrough (planned).** The MCP server will exchange the token it is given for one
-  issued for the API (OAuth token exchange), rather than forwarding the user's own token. Tokens
-  never go to the model.
+- **Token passthrough, for now.** The MCP server forwards the caller's token to the REST API. The
+  next step is OAuth token exchange: swapping it for a token issued for the API, carrying the
+  same user and role. Tokens never go to the model.
 
 ## Build order
 

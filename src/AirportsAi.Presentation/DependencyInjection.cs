@@ -1,9 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AirportsAi.Presentation.Auth;
+using AirportsAi.Presentation.Mcp;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +34,7 @@ public static class DependencyInjection
         provider and authenticates nobody.
 
         Airports, territories and continents, searchable by name, code, area and distance. The same
-        operations are to be offered to AI assistants through an MCP server. Source:
+        operations are offered to AI assistants by an MCP server at `/mcp`, using the same tokens. Source:
         [github.com/williamBurgeson/airports-ai](https://github.com/williamBurgeson/airports-ai).
         """;
 
@@ -83,19 +85,26 @@ public static class DependencyInjection
         });
 
         services.AddDemoAuth(configuration);
+        services.AddAirportsMcpServer(configuration);
 
         return services;
     }
 
     /// <summary>
-    /// Maps the controllers, the OpenAPI document at /openapi/v1.json and its browsable
-    /// reference at /scalar.
+    /// Maps the controllers, the OpenAPI document at /openapi/v1.json, its browsable reference at
+    /// /scalar, and the MCP server at /mcp.
     /// </summary>
     public static IEndpointRouteBuilder MapPresentation(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapControllers();
         endpoints.MapOpenApi();
         endpoints.MapScalarApiReference();
+
+        // The MCP server, for AI assistants. It needs a token, as the REST API does, and is not part
+        // of the REST API's document.
+        endpoints.MapMcp("/mcp")
+            .RequireAuthorization()
+            .ExcludeFromDescription();
 
         return endpoints;
     }
@@ -151,5 +160,25 @@ public static class DependencyInjection
             });
 
         services.AddAuthorization();
+    }
+
+    // The MCP server, its tools, and the HTTP client they call the REST API with.
+    private static void AddAirportsMcpServer(this IServiceCollection services, IConfiguration configuration)
+    {
+        var settings = configuration.GetSection(McpOptions.SectionName).Get<McpOptions>() ?? new McpOptions();
+        if (!Uri.TryCreate(settings.ApiBaseUrl, UriKind.Absolute, out var apiBaseUrl))
+        {
+            throw new InvalidOperationException(
+                $"{McpOptions.SectionName}:ApiBaseUrl must be set to the app's own address, for example http://localhost:5080/.");
+        }
+
+        services.AddHttpContextAccessor();
+        services.AddTransient<ForwardCallerTokenHandler>();
+        services.AddHttpClient<AirportsApiClient>(client => client.BaseAddress = apiBaseUrl)
+            .AddHttpMessageHandler<ForwardCallerTokenHandler>();
+
+        services.AddMcpServer(options => options.ServerInfo = new() { Name = "airports-ai", Version = "1.0.0" })
+            .WithHttpTransport(options => options.Stateless = true)
+            .WithTools<AirportTools>();
     }
 }

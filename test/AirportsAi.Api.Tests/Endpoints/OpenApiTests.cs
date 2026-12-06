@@ -30,6 +30,7 @@ public class OpenApiTests(AirportsAiApiFactory api) : IClassFixture<AirportsAiAp
     [InlineData("/")]
     [InlineData("/health")]
     [InlineData("/ai-check")]
+    [InlineData("/mcp")]
     public async Task The_Document_Leaves_Out_Endpoints_That_Are_Not_The_Api(string path) =>
         (await (await api.GetAsync("/openapi/v1.json")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
             .Should().NotContain($"\"{path}\":");
