@@ -96,20 +96,26 @@ document is at `/openapi/v1.json`, with two browsable references reading it: Swa
 - **Errors** are ProblemDetails. A 400 lists each problem against the query parameter it concerns,
   for example `territory[1]`.
 
-## Permissions (planned)
+## Permissions
 
-The REST API is the only place permissions are decided. The MCP server acts on the user's
-behalf, so the AI can never see more than the user could.
+Every `/api` endpoint except the token endpoint needs a JWT; without one the API answers 401.
 
-- **Validation** uses standard ASP.NET Core JWT bearer authentication on the REST API.
-- **Issuing** uses a demo issuer, `POST /demo/token`, standing in for an SSO provider. It
-  authenticates nobody. The chat page has a "sign in as" dropdown, for example:
-  - Alice: sees all airports;
-  - Bob: Europe only;
-  - Anonymous: no token, so the API refuses.
-- **No token passthrough.** In production the MCP server would exchange the token it was
-  given for one issued for the API (OAuth token exchange), rather than forwarding the user's
-  own token. Tokens never go to the model.
+- **Issuing:** `POST /api/demo/token` with `{ "user": "alice" }` or `{ "user": "bob" }` returns a
+  token signed with HMAC-SHA256, valid for an hour. It stands in for an identity provider and
+  authenticates nobody.
+  - Alice is a `booker`; Bob is a `viewer`. Both can read everything.
+  - The role travels in the token's `role` claim, ready for the write side: booking a charter
+    flight will need `[Authorize(Roles = "booker")]`, so Bob, or an AI acting for him, gets a 403.
+  - `GET /api/demo/me` shows who a token belongs to. `GET /api/demo/booker-check` is protected
+    as booking will be: Alice gets 200, Bob 403. It goes when booking arrives.
+- **Checking:** standard ASP.NET Core JWT bearer authentication: signature, issuer, audience and
+  expiry. The signing key comes from `appsettings.Development.json` locally and from the
+  environment variable `DemoAuth__SigningKey` on the server; the app refuses to start without one.
+- **Where it lives:** in the API layer only, as attributes on the controllers. The application
+  handlers never see a user.
+- **No token passthrough (planned).** The MCP server will exchange the token it is given for one
+  issued for the API (OAuth token exchange), rather than forwarding the user's own token. Tokens
+  never go to the model.
 
 ## Build order
 
@@ -117,9 +123,9 @@ Built from the back:
 
 1. Airport logic and its tests.
 2. REST API.
-3. MCP server, calling the REST API.
-4. `/ask` host with Gemini.
-5. Demo token issuer and permissions.
+3. Demo token issuer and permissions.
+4. MCP server, calling the REST API.
+5. `/ask` host with Gemini.
 6. Blazor chat page on GitHub Pages.
 7. CI/CD.
 
