@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Configuration;
+
 namespace AirportsAi.Presentation;
 
 /// <summary>
@@ -18,4 +20,12 @@ public sealed class DebuggingOptions
     /// How long the AI host waits to connect to the MCP server. 30 seconds is the MCP SDK's default.
     /// </summary>
     public int McpConnectionTimeoutSeconds { get; init; } = 30;
+
+    public TimeSpan HttpTimeout => TimeSpan.FromSeconds(HttpTimeoutSeconds);
+
+    /// <summary>
+    /// The settings as configured, for use while services are still being registered.
+    /// </summary>
+    public static DebuggingOptions From(IConfiguration configuration) =>
+        configuration.GetSection(SectionName).Get<DebuggingOptions>() ?? new DebuggingOptions();
 }

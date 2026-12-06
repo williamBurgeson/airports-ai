@@ -6,8 +6,6 @@ using AirportsAi.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 
 namespace AirportsAi.Infrastructure;
 
@@ -49,22 +47,5 @@ public static class DependencyInjection
         ReferenceDataSeeder.Seed(context);
 
         return services;
-    }
-
-    // The AI model behind IChatClient, its settings, and the daily budget it spends from. Swapping to
-    // another provider means changing what AiModelFactory creates, nothing else.
-    private static void AddAiModel(this IServiceCollection services, IConfiguration configuration)
-    {
-        services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
-        services.AddOptions<GeminiOptions>()
-            .Bind(configuration.GetSection(GeminiOptions.SectionName))
-            .Configure(options => options.ApiKey ??= configuration[GeminiOptions.ApiKeySetting]);
-
-        services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton(provider => new AiCallBudget(
-            provider.GetRequiredService<IOptions<AiOptions>>().Value.DailyCallBudget,
-            provider.GetRequiredService<TimeProvider>()));
-        services.AddSingleton<AiModelFactory>();
-        services.AddSingleton(provider => provider.GetRequiredService<AiModelFactory>().Create());
     }
 }
