@@ -12,7 +12,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
@@ -24,6 +23,11 @@ public static class DependencyInjection
 
     private const string BearerSchemeName = "Bearer";
 
+    /// <summary>
+    /// The authentication scheme for the MCP server, which accepts only tokens for its own audience.
+    /// </summary>
+    public const string McpAuthenticationScheme = "McpBearer";
+
     // Shown at the top of Swagger UI and Scalar. Markdown.
     private const string ApiDescription = """
         **Yes, I know:** an API reference is usually switched off in production. This is a portfolio
@@ -33,7 +37,7 @@ public static class DependencyInjection
         **To try them:** call `POST /api/demo/token` with `{ "user": "alice" }` or `{ "user": "bob" }`,
         then paste the `accessToken` into **Authorize**. Paste only the token itself, without
         `Bearer` in front: the page adds that. The token endpoint stands in for a real identity
-        provider and authenticates nobody.
+        provider and authenticates nobody. For the MCP server, ask for `"audience": "mcp"` instead.
 
         Airports, territories and continents, searchable by name, code, area and distance. The same
         operations are offered to AI assistants by an MCP server at `/mcp`, using the same tokens. Source:
@@ -104,10 +108,10 @@ public static class DependencyInjection
         endpoints.MapOpenApi();
         endpoints.MapScalarApiReference();
 
-        // The MCP server, for AI assistants. It needs a token, as the REST API does, and is not part
+        // The MCP server, for AI assistants. It needs a token for its own audience, and is not part
         // of the REST API's document.
         endpoints.MapMcp("/mcp")
-            .RequireAuthorization()
+            .RequireAuthorization(new AuthorizationPolicyBuilder(McpAuthenticationScheme).RequireAuthenticatedUser().Build())
             .ExcludeFromDescription();
 
         return endpoints;
@@ -141,26 +145,21 @@ public static class DependencyInjection
         services.Configure<DemoAuthOptions>(section);
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<DemoTokenIssuer>();
+        services.AddSingleton<ITokenExchange, DemoTokenExchange>();
 
+        // Two audiences, so a token for one service is refused by the other: the REST API (the
+        // default scheme, for the controllers) and the MCP server. Claim names are kept as they are
+        // in the token, such as "sub" and "role", so that [Authorize(Roles = ...)] reads "role".
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
-                // Keep claim names as they are in the token, such as "sub" and "role", so that
-                // [Authorize(Roles = ...)] reads the "role" claim.
                 options.MapInboundClaims = false;
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidIssuer = settings.Issuer,
-                    ValidAudience = settings.Audience,
-                    IssuerSigningKey = DemoTokenIssuer.SigningKey(settings),
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidateIssuerSigningKey = true,
-                    ValidateLifetime = true,
-                    ClockSkew = TimeSpan.FromSeconds(30),
-                    NameClaimType = "name",
-                    RoleClaimType = AuthClaims.Role,
-                };
+                options.TokenValidationParameters = DemoTokenIssuer.ValidationParameters(settings, settings.Audience);
+            })
+            .AddJwtBearer(McpAuthenticationScheme, options =>
+            {
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = DemoTokenIssuer.ValidationParameters(settings, settings.McpAudience);
             });
 
         services.AddAuthorization();
@@ -178,14 +177,14 @@ public static class DependencyInjection
         }
 
         services.AddHttpContextAccessor();
-        services.AddTransient<ForwardCallerTokenHandler>();
+        services.AddTransient<ExchangeCallerTokenHandler>();
         var httpTimeout = HttpTimeout(configuration);
         services.AddHttpClient<AirportsApiClient>(client =>
             {
                 client.BaseAddress = apiBaseUrl;
                 client.Timeout = httpTimeout;
             })
-            .AddHttpMessageHandler<ForwardCallerTokenHandler>();
+            .AddHttpMessageHandler<ExchangeCallerTokenHandler>();
 
         services.AddMcpServer(options => options.ServerInfo = new() { Name = "airports-ai", Version = "1.0.0" })
             .WithHttpTransport(options => options.Stateless = true)

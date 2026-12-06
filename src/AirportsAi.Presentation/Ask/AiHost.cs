@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Headers;
+using AirportsAi.Presentation.Auth;
 using AirportsAi.Presentation.Mcp;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
@@ -10,7 +11,8 @@ namespace AirportsAi.Presentation.Ask;
 /// <summary>
 /// The AI host: it connects to the MCP server as the user, gives the model the server's tools,
 /// lets the model call them until it can answer, and returns the answer with what each tool
-/// returned. The model never sees the user's token; only the MCP client does.
+/// returned. It reaches the MCP server with a token made by exchanging the user's, never the
+/// user's own token; the model sees no token at all.
 /// </summary>
 public sealed class AiHost(
     IChatClient model,
@@ -18,6 +20,8 @@ public sealed class AiHost(
     IOptions<McpOptions> mcpOptions,
     IOptions<AskOptions> askOptions,
     IOptions<DebuggingOptions> debuggingOptions,
+    ITokenExchange tokenExchange,
+    IOptions<DemoAuthOptions> authOptions,
     TimeProvider timeProvider)
 {
     public const string McpHttpClientName = "airports-mcp";
@@ -49,9 +53,11 @@ public sealed class AiHost(
     private async Task<McpClient> ConnectToMcpServerAsync(string? authorization, CancellationToken cancellationToken)
     {
         var httpClient = httpClientFactory.CreateClient(McpHttpClientName);
-        if (AuthenticationHeaderValue.TryParse(authorization, out var header))
+        if (AuthenticationHeaderValue.TryParse(authorization, out var header) && header.Parameter is { } userToken)
         {
-            httpClient.DefaultRequestHeaders.Authorization = header;
+            var mcpToken = await tokenExchange.ExchangeAsync(
+                userToken, authOptions.Value.Audience, authOptions.Value.McpAudience, TokenActors.AiHost, cancellationToken);
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mcpToken);
         }
 
         var transport = new HttpClientTransport(

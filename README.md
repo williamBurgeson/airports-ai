@@ -99,9 +99,10 @@ document is at `/openapi/v1.json`, with two browsable references reading it: Swa
 
 ## MCP server
 
-At `/mcp`, using the official C# SDK over streamable HTTP. It needs the same bearer token as the
-REST API. Each tool calls the REST API over HTTP with the caller's token, as an MCP server in front
-of an existing API would, so an AI assistant can never see or do more than its user could.
+At `/mcp`, using the official C# SDK over streamable HTTP. It needs a bearer token issued for the
+MCP server (audience `mcp`). Each tool calls the REST API over HTTP, as an MCP server in front of an
+existing API would, with a token made by exchanging the caller's: the same user and role, so an AI
+assistant can never see or do more than its user could.
 
 | Tool | For |
 |---|---|
@@ -124,7 +125,9 @@ runs there and connects out to the server. The server itself needs nothing extra
 1. **Wake the server and get a token.** Open
    [airports-ai.onrender.com/swagger](https://airports-ai.onrender.com/swagger). It runs on a free
    tier that sleeps when idle, so the first page can take up to a minute. Call
-   `POST /api/demo/token` with `{ "user": "alice" }` and copy the `accessToken`. Tokens last an hour.
+   `POST /api/demo/token` with `{ "user": "alice", "audience": "mcp" }` and copy the `accessToken`.
+   The `mcp` audience matters: a token for the REST API is refused by the MCP server. Tokens last
+   an hour.
 2. **Connect the MCP Inspector**, the MCP equivalent of Swagger UI:
    1. Run `npx @modelcontextprotocol/inspector`. It opens in the browser with some example servers.
    2. **Clone** the `example-server-default` card, which already uses Streamable HTTP, then **Edit**
@@ -160,7 +163,8 @@ The app's own AI host. It needs a token like the rest of the API.
 { "question": "Which airports are within 30 miles of me?", "location": { "latitude": 51.5, "longitude": -0.13 } }
 ```
 
-1. The host connects to its own MCP server as the user, with the user's token, and lists the tools.
+1. The host exchanges the user's token for one issued for the MCP server, connects to it as the
+   user, and lists the tools.
 2. It sends the model (Gemini) the question, short instructions, the user's location if given, and
    the tools' descriptions and schemas. The model never sees the token.
 3. The model asks for tool calls; the host runs them on the MCP server, which calls the REST API,
@@ -201,14 +205,27 @@ Every `/api` endpoint except the token endpoint needs a JWT; without one the API
     flight will need `[Authorize(Roles = "booker")]`, so Bob, or an AI acting for him, gets a 403.
   - `GET /api/demo/me` shows who a token belongs to. `GET /api/demo/booker-check` is protected
     as booking will be: Alice gets 200, Bob 403. It goes when booking arrives.
+  - Tokens are for one audience: `api` (the default: the REST API and `/api/ask`) or `mcp` (the
+    MCP server), chosen with `"audience"` in the request. Each service refuses the other's tokens.
 - **Checking:** standard ASP.NET Core JWT bearer authentication: signature, issuer, audience and
   expiry. The signing key comes from `appsettings.Development.json` locally and from the
   environment variable `DemoAuth__SigningKey` on the server; the app refuses to start without one.
 - **Where it lives:** in the API layer only, as attributes on the controllers. The application
   handlers never see a user.
-- **Token passthrough, for now.** The MCP server forwards the caller's token to the REST API. The
-  next step is OAuth token exchange: swapping it for a token issued for the API, carrying the
-  same user and role. Tokens never go to the model.
+- **On-behalf-of token exchange, never passthrough.** A service calling another never forwards
+  the token it was given. It exchanges it (OAuth token exchange, RFC 8693) for a short-lived token
+  issued for the next service, carrying the same user and role, with itself recorded in the `act`
+  claim:
+
+  ```
+  user ──api token──▶ /api/ask ──exchange──▶ mcp token ──▶ /mcp ──exchange──▶ api token ──▶ REST API
+                       act: airports-ai-host                    act: airports-ai-mcp-server (and the host inside it)
+  ```
+
+  So a leaked token works only at the one service it was issued for, and the API can tell a
+  call made through the AI from one made by the user directly. Here the demo issuer does the
+  exchange in the same app; with a real identity provider it would be a call to its token
+  endpoint, with each service proving who it is. Tokens never go to the model.
 
 ## Build order
 

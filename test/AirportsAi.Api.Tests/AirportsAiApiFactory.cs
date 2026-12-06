@@ -27,6 +27,16 @@ public sealed class AirportsAiApiFactory : WebApplicationFactory<Program>
 
     public const string Bob = "bob";
 
+    /// <summary>
+    /// Tokens for the REST API and /api/ask.
+    /// </summary>
+    public const string ApiAudience = "api";
+
+    /// <summary>
+    /// Tokens for the MCP server.
+    /// </summary>
+    public const string McpAudience = "mcp";
+
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
@@ -76,32 +86,34 @@ public sealed class AirportsAiApiFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
-    /// An HTTP client for the app under test, carrying the user's token unless the user is null.
+    /// An HTTP client for the app under test, carrying the user's token for the audience unless the
+    /// user is null.
     /// </summary>
-    public async Task<HttpClient> ClientForAsync(string? user = Alice)
+    public async Task<HttpClient> ClientForAsync(string? user = Alice, string audience = ApiAudience)
     {
         var client = CreateClient();
         if (user is not null)
         {
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenForAsync(user));
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenForAsync(user, audience));
         }
 
         return client;
     }
 
-    public async Task<HttpResponseMessage> RequestTokenAsync(string user) =>
-        await CreateClient().PostAsJsonAsync("/api/demo/token", new { user }, TestContext.Current.CancellationToken);
+    public async Task<HttpResponseMessage> RequestTokenAsync(string user, string? audience = null) =>
+        await CreateClient().PostAsJsonAsync("/api/demo/token", new { user, audience }, TestContext.Current.CancellationToken);
 
-    private async Task<string> TokenForAsync(string user)
+    public async Task<string> TokenForAsync(string user, string audience = ApiAudience)
     {
-        if (_tokens.TryGetValue(user, out var cached))
+        var key = $"{user}|{audience}";
+        if (_tokens.TryGetValue(key, out var cached))
         {
             return cached;
         }
 
-        using var response = await RequestTokenAsync(user);
+        using var response = await RequestTokenAsync(user, audience);
         response.EnsureSuccessStatusCode();
         var token = (await response.Content.ReadFromJsonAsync<DemoTokenResponse>(Json, TestContext.Current.CancellationToken))!.AccessToken;
-        return _tokens.GetOrAdd(user, token);
+        return _tokens.GetOrAdd(key, token);
     }
 }

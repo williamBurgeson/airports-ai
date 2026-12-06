@@ -28,6 +28,29 @@ public class AuthTests(AirportsAiApiFactory api) : IClassFixture<AirportsAiApiFa
         new JsonWebToken(token.AccessToken).GetClaim("role").Value.Should().Be(role, "the role travels in the token itself");
     }
 
+    [Theory]
+    [InlineData(null, "airports-ai-api")]
+    [InlineData("api", "airports-ai-api")]
+    [InlineData("mcp", "airports-ai-mcp")]
+    public async Task The_Token_Endpoint_Issues_A_Token_For_The_Requested_Audience(string? audience, string expected)
+    {
+        using var response = await api.RequestTokenAsync(AirportsAiApiFactory.Alice, audience);
+
+        var token = await response.Content.ReadFromJsonAsync<DemoTokenResponse>(AirportsAiApiFactory.Json, TestContext.Current.CancellationToken);
+        token!.Audience.Should().Be(expected);
+        new JsonWebToken(token.AccessToken).Audiences.Should().Equal(expected);
+    }
+
+    [Fact]
+    public async Task The_Token_Endpoint_Rejects_An_Unknown_Audience() =>
+        (await (await api.RequestTokenAsync(AirportsAiApiFactory.Alice, "elsewhere")).ShouldBeValidationProblemAsync())
+            .Should().Equal("audience");
+
+    [Fact]
+    public async Task The_Rest_Api_Refuses_A_Token_For_The_Mcp_Server() =>
+        (await api.GetWithTokenAsync("/api/airports", await api.TokenForAsync(AirportsAiApiFactory.Alice, AirportsAiApiFactory.McpAudience)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized, "a token for the MCP server is not a token for the REST API");
+
     [Fact]
     public async Task The_Token_Endpoint_Rejects_An_Unknown_User() =>
         (await (await api.RequestTokenAsync("mallory")).ShouldBeValidationProblemAsync())
