@@ -3,11 +3,14 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AirportsAi.Api.Tests.Fakes;
+using AirportsAi.Presentation.Ask;
 using AirportsAi.Presentation.Mcp;
 using AirportsAi.Presentation.Responses;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AirportsAi.Api.Tests;
@@ -31,6 +34,11 @@ public sealed class AirportsAiApiFactory : WebApplicationFactory<Program>
 
     private readonly ConcurrentDictionary<string, string> _tokens = new();
 
+    /// <summary>
+    /// The AI model the app uses in tests: scripted, so no real model is called.
+    /// </summary>
+    public ScriptedChatClient Model { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting(
@@ -38,11 +46,16 @@ public sealed class AirportsAiApiFactory : WebApplicationFactory<Program>
             $"Data Source=ApiTests-{Guid.NewGuid():N};Mode=Memory;Cache=Shared");
         builder.UseSetting("DemoAuth:SigningKey", SigningKey);
         builder.UseSetting("Mcp:ApiBaseUrl", "http://localhost/");
+        builder.UseSetting("Ask:QuestionsPerMinute", "1000");
 
-        // The MCP tools call the REST API over HTTP; in the test host that HTTP goes to the
-        // in-memory server rather than a network port.
+        // The MCP tools call the REST API, and the AI host calls the MCP server, over HTTP; in the
+        // test host that HTTP goes to the in-memory server rather than a network port.
         builder.ConfigureTestServices(services =>
-            services.AddHttpClient<AirportsApiClient>().ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler()));
+        {
+            services.AddHttpClient<AirportsApiClient>().ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
+            services.AddHttpClient(AiHost.McpHttpClientName).ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
+            services.AddSingleton<IChatClient>(Model);
+        });
     }
 
     public async Task<T> GetJsonAsync<T>(string url, string? user = Alice)

@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using AirportsAi.Presentation.Ask;
 using AirportsAi.Presentation.Auth;
 using AirportsAi.Presentation.Mcp;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -86,6 +88,7 @@ public static class DependencyInjection
 
         services.AddDemoAuth(configuration);
         services.AddAirportsMcpServer(configuration);
+        services.AddAiHost(configuration);
 
         return services;
     }
@@ -166,6 +169,7 @@ public static class DependencyInjection
     private static void AddAirportsMcpServer(this IServiceCollection services, IConfiguration configuration)
     {
         var settings = configuration.GetSection(McpOptions.SectionName).Get<McpOptions>() ?? new McpOptions();
+        services.Configure<McpOptions>(configuration.GetSection(McpOptions.SectionName));
         if (!Uri.TryCreate(settings.ApiBaseUrl, UriKind.Absolute, out var apiBaseUrl))
         {
             throw new InvalidOperationException(
@@ -180,5 +184,30 @@ public static class DependencyInjection
         services.AddMcpServer(options => options.ServerInfo = new() { Name = "airports-ai", Version = "1.0.0" })
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<AirportTools>();
+    }
+
+    // The AI host behind POST /api/ask, its MCP client's HTTP connection, and the per-user limit on
+    // questions, which is applied once the user is known from their token.
+    private static void AddAiHost(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(AskOptions.SectionName);
+        var settings = section.Get<AskOptions>() ?? new AskOptions();
+        services.Configure<AskOptions>(section);
+
+        services.AddHttpClient(AiHost.McpHttpClientName);
+        services.AddScoped<AiHost>();
+
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(AskOptions.RateLimitPolicy, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.User.FindFirst("sub")?.Value ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = settings.QuestionsPerMinute,
+                        Window = TimeSpan.FromMinutes(1),
+                    }));
+        });
     }
 }

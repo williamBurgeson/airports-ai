@@ -4,13 +4,14 @@ Ask questions about the world's airports in plain English, such as "airports in 
 "airports within 50 miles of me" or "the most northerly airport in the world", and get an
 answer with a grid of results.
 
-**Status: under construction.** The server currently returns a holding message.
+**Status:** the back end is live (REST API, MCP server and the AI host behind `POST /api/ask`);
+the chat page is next.
 
-## Planned shape
+## Shape
 
 - **Front end:** Blazor WebAssembly chat page on GitHub Pages.
 - **Back end:** one ASP.NET Core app on Render (free tier), with three roles:
-  - `POST /ask`: the host. Runs the agent loop between the model and the tools.
+  - `POST /api/ask`: the AI host. Runs the loop between the model and the MCP tools.
   - `/mcp`: the MCP server. Offers the airport tools to any AI host.
   - `GET /api/...`: a plain REST API, the only part that reads the airport data.
 - **Model:** Gemini free tier.
@@ -151,6 +152,43 @@ Running the app locally instead, the server is `http://localhost:59940/mcp`.
 Clients that only support the full MCP OAuth sign-in, rather than a token or header, cannot connect
 yet: the demo token issuer is not a full OAuth server.
 
+## Asking in plain English: `POST /api/ask`
+
+The app's own AI host. It needs a token like the rest of the API.
+
+```json
+{ "question": "Which airports are within 30 miles of me?", "location": { "latitude": 51.5, "longitude": -0.13 } }
+```
+
+1. The host connects to its own MCP server as the user, with the user's token, and lists the tools.
+2. It sends the model (Gemini) the question, short instructions, the user's location if given, and
+   the tools' descriptions and schemas. The model never sees the token.
+3. The model asks for tool calls; the host runs them on the MCP server, which calls the REST API,
+   and sends the results back. This repeats, up to five rounds, until the model answers.
+4. The response holds the model's short answer and every tool call with the data it returned, so
+   a page can show the full results as a table:
+
+```json
+{ "answer": "There are 15 within 30 miles; the nearest is London City.",
+  "toolCalls": [ { "tool": "airports_near", "arguments": { ... }, "isError": false, "result": { "items": [ ... ] } } ] }
+```
+
+**Keeping the free AI allowance safe.** Each question takes two to four calls to the model, from
+Gemini's free daily allowance, so:
+
+- each user may ask 5 questions a minute (`Ask:QuestionsPerMinute`);
+- the app stops calling the model after 200 calls a day, UTC (`Ai:DailyCallBudget`), below the
+  free limit, and answers 503 with a plain message instead;
+- a busy or refusing model also gives a 503 with the reason, never a raw error;
+- without `GEMINI_API_KEY` the app still runs, and `/api/ask` says the AI is not configured.
+
+The model sits behind `IChatClient` (Microsoft.Extensions.AI), registered in the Infrastructure
+layer. Switching to Claude or another provider changes that one registration.
+
+**Testing without spending quota.** The tests replace the model with a scripted fake. The real
+tool-calling loop, MCP server and REST API all run around it, so the tests prove the whole chain
+without calling Gemini.
+
 ## Permissions
 
 Every `/api` endpoint except the token endpoint needs a JWT; without one the API answers 401.
@@ -180,7 +218,7 @@ Built from the back:
 2. REST API.
 3. Demo token issuer and permissions.
 4. MCP server, calling the REST API.
-5. `/ask` host with Gemini.
+5. `/api/ask` host with Gemini.
 6. Blazor chat page on GitHub Pages.
 7. CI/CD.
 
