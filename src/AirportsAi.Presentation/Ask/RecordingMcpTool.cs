@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AirportsAi.Contracts.Ask;
 using Microsoft.Extensions.AI;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;

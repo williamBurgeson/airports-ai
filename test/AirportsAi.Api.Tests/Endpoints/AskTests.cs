@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using AirportsAi.Api.Tests.Fakes;
 using AirportsAi.Application.Ai;
-using AirportsAi.Presentation.Ask;
+using AirportsAi.Contracts.Ask;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;

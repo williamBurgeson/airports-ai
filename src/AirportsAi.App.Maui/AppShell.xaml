@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="AirportsAi.App.Maui.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:AirportsAi.App.Maui.Views"
+    Title="Airports AI"
+    FlyoutBehavior="Flyout"
+    Shell.BackgroundColor="{StaticResource Primary}"
+    Shell.ForegroundColor="{StaticResource OnPrimary}"
+    Shell.TitleColor="{StaticResource OnPrimary}">
+
+    <!-- The left menu of the React app: a drawer with the app's pages. Only the chat for now. -->
+    <Shell.FlyoutHeader>
+        <Grid BackgroundColor="{StaticResource Primary}" Padding="20,28">
+            <Label Text="Global Connections" TextColor="{StaticResource OnPrimary}" FontSize="22" FontAttributes="Bold" />
+        </Grid>
+    </Shell.FlyoutHeader>
+
+    <FlyoutItem Title="Ask">
+        <ShellContent Title="Ask about airports" ContentTemplate="{DataTemplate views:ChatPage}" Route="ask" />
+    </FlyoutItem>
+
+</Shell>

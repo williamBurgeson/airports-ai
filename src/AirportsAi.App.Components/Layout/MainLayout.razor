@@ -1,0 +1,33 @@
+@inherits LayoutComponentBase
+
+@* The React app's frame: a green bar with a menu button, and a drawer of pages. Only the chat for now. *@
+<MudThemeProvider Theme="AirportsTheme.Theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleMenu" aria-label="Menu" />
+        <MudText Typo="Typo.h6" Class="ml-2">Global Connections</MudText>
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_menuOpen" Variant="DrawerVariant.Temporary" Elevation="2">
+        <MudDrawerHeader>
+            <MudText Typo="Typo.h6" Color="Color.Primary">Global Connections</MudText>
+        </MudDrawerHeader>
+        <MudNavMenu>
+            <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Chat">Ask</MudNavLink>
+        </MudNavMenu>
+    </MudDrawer>
+
+    <MudMainContent Class="d-flex flex-column" Style="height: 100vh;">
+        @Body
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _menuOpen;
+
+    private void ToggleMenu() => _menuOpen = !_menuOpen;
+}

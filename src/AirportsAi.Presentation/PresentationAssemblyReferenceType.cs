@@ -1,4 +1,5 @@
 using AirportsAi.Application;
+using AirportsAi.Contracts;
 using AirportsAi.Domain;
 
 namespace AirportsAi.Presentation;
@@ -9,4 +10,5 @@ namespace AirportsAi.Presentation;
 /// </summary>
 public record PresentationAssemblyReferenceType(
     ApplicationAssemblyReferenceType Application,
+    ContractsAssemblyReferenceType Contracts,
     DomainAssemblyReferenceType Domain);

@@ -5,6 +5,7 @@ WORKDIR /src
 COPY Directory.Packages.props ./
 COPY src/AirportsAi.Api/AirportsAi.Api.csproj src/AirportsAi.Api/
 COPY src/AirportsAi.Application/AirportsAi.Application.csproj src/AirportsAi.Application/
+COPY src/AirportsAi.Contracts/AirportsAi.Contracts.csproj src/AirportsAi.Contracts/
 COPY src/AirportsAi.Domain/AirportsAi.Domain.csproj src/AirportsAi.Domain/
 COPY src/AirportsAi.Infrastructure/AirportsAi.Infrastructure.csproj src/AirportsAi.Infrastructure/
 COPY src/AirportsAi.Presentation/AirportsAi.Presentation.csproj src/AirportsAi.Presentation/
