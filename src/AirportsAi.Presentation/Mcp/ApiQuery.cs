@@ -31,6 +31,17 @@ public sealed class ApiQuery(string path)
     public ApiQuery Add(string name, double? value) =>
         Add(name, value?.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
+    /// <summary>
+    /// The four box parameters, or none when there is no box.
+    /// </summary>
+    public ApiQuery Add(BoxArgument? box) =>
+        box is null
+            ? this
+            : Add("minLat", box.MinLatitude)
+                .Add("maxLat", box.MaxLatitude)
+                .Add("minLon", box.MinLongitude)
+                .Add("maxLon", box.MaxLongitude);
+
     public ApiQuery Add(string name, int? value) =>
         Add(name, value?.ToString(System.Globalization.CultureInfo.InvariantCulture));
 

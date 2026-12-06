@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using AirportsAi.Application.Paging;
 using AirportsAi.Application.ReadRepositories;
 using ModelContextProtocol;
@@ -36,6 +37,12 @@ public sealed class AirportTools(AirportsApiClient api)
                 .Add("pageSize", maxResults),
             cancellationToken);
 
+    // A tool's parameters are the schema a model fills in, and flat parameters are the MCP norm. Related
+    // coordinates already travel together as a box; the rest are independent filters and paging.
+    [SuppressMessage(
+        "Major Code Smell",
+        "S107:Methods should not have too many parameters",
+        Justification = "MCP tool parameters are a schema for the model; flat parameters are the MCP norm.")]
     [McpServerTool(Name = "search_airports", ReadOnly = true, Title = "Search airports")]
     [Description("Search airports by territory, continent, part of the name or city, or a latitude/longitude box. " +
                  "Filters left out do not filter; values of one filter are alternatives; different filters must all match. " +
@@ -44,10 +51,7 @@ public sealed class AirportTools(AirportsApiClient api)
         [Description(TerritoryCodesHelp)] string[]? territories = null,
         [Description(ContinentCodesHelp)] string[]? continents = null,
         [Description("Part of the airport's name or city, for example 'heathrow' or 'paris'.")] string? name = null,
-        [Description("Southern edge of a box, in decimal degrees. Give all four edges or none.")] double? minLatitude = null,
-        [Description("Northern edge of a box.")] double? maxLatitude = null,
-        [Description("Western edge of a box. A western edge greater than the eastern one crosses the 180° meridian.")] double? minLongitude = null,
-        [Description("Eastern edge of a box.")] double? maxLongitude = null,
+        [Description("Only airports inside this latitude/longitude box.")] BoxArgument? box = null,
         [Description("Fields to sort by, for example 'territoryName,-name'; a minus sorts descending. Fields: code, name, " +
                      "city, territoryCode, territoryName, latitude, longitude.")] string? sort = null,
         [Description("Page to return, counting from 0.")] int pageIndex = 0,
@@ -58,10 +62,7 @@ public sealed class AirportTools(AirportsApiClient api)
                 .Add("territory", territories)
                 .Add("continent", continents)
                 .Add("name", name)
-                .Add("minLat", minLatitude)
-                .Add("maxLat", maxLatitude)
-                .Add("minLon", minLongitude)
-                .Add("maxLon", maxLongitude)
+                .Add(box)
                 .Add("sort", sort)
                 .Add("pageIndex", pageIndex)
                 .Add("pageSize", Math.Clamp(pageSize, 1, 100)),
@@ -72,8 +73,7 @@ public sealed class AirportTools(AirportsApiClient api)
                  "without one, the nearest airports of all. The assistant must supply the point: for 'near me', use the " +
                  "user's location if it was given.")]
     public Task<PagedResult<AirportWithDistanceDto>> AirportsNear(
-        [Description("Latitude of the point, -90 to 90.")] double latitude,
-        [Description("Longitude of the point, -180 to 180.")] double longitude,
+        [Description("The point to measure from.")] PointArgument point,
         [Description("Only airports within this distance. Leave out for the nearest airports of all.")] double? radius = null,
         [Description("Unit of the radius and of the distances returned: kilometres, miles or nauticalMiles.")] string unit = "kilometres",
         [Description(TerritoryCodesHelp)] string[]? territories = null,
@@ -82,8 +82,8 @@ public sealed class AirportTools(AirportsApiClient api)
         CancellationToken cancellationToken = default) =>
         api.GetAsync<PagedResult<AirportWithDistanceDto>>(
             new ApiQuery("api/airports/near")
-                .Add("lat", latitude)
-                .Add("lon", longitude)
+                .Add("lat", point.Latitude)
+                .Add("lon", point.Longitude)
                 .Add("radius", radius)
                 .Add("unit", unit)
                 .Add("territory", territories)

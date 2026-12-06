@@ -54,13 +54,39 @@ public class McpServerTests(AirportsAiApiFactory api) : IClassFixture<AirportsAi
     {
         var page = await CallAsync("airports_near", new()
         {
-            ["latitude"] = 51.5074, ["longitude"] = -0.1278, ["radius"] = 50, ["unit"] = "miles",
+            ["point"] = Json(new { latitude = 51.5074, longitude = -0.1278 }),
+            ["radius"] = 50,
+            ["unit"] = "miles",
         });
 
         var nearest = page.GetProperty("items")[0];
         nearest.GetProperty("airport").GetProperty("code").GetString().Should().Be("LCY");
         nearest.GetProperty("distance").GetDouble().Should().BeApproximately(7.82, 0.01);
         page.GetProperty("totalCount").GetInt32().Should().Be(15);
+    }
+
+    [Fact]
+    public async Task Search_Airports_Takes_A_Box_Which_May_Cross_The_180th_Meridian() =>
+        (await CallAsync("search_airports", new()
+        {
+            ["box"] = Json(new { minLatitude = -60, maxLatitude = 60, minLongitude = 170, maxLongitude = -170 }),
+        }))
+        .GetProperty("totalCount").GetInt32().Should().Be(44);
+
+    [Fact]
+    public async Task Related_Coordinates_Arrive_As_One_Argument_The_Model_Fills_In_Whole()
+    {
+        await using var mcp = await ConnectAsync();
+        var tools = await mcp.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var near = tools.Single(t => t.Name == "airports_near").JsonSchema;
+        near.GetProperty("required").EnumerateArray().Select(r => r.GetString()).Should().Contain("point");
+        near.GetProperty("properties").GetProperty("point").GetProperty("properties").EnumerateObject()
+            .Select(p => p.Name).Should().BeEquivalentTo(["latitude", "longitude"]);
+
+        var search = tools.Single(t => t.Name == "search_airports").JsonSchema;
+        search.GetProperty("properties").TryGetProperty("box", out _).Should().BeTrue();
+        search.GetProperty("properties").TryGetProperty("minLatitude", out _).Should().BeFalse("the box's edges travel together");
     }
 
     [Theory]
@@ -152,6 +178,8 @@ public class McpServerTests(AirportsAiApiFactory api) : IClassFixture<AirportsAi
         result.IsError.Should().NotBe(true, Text(result));
         return JsonDocument.Parse(Text(result)).RootElement.Clone();
     }
+
+    private static JsonElement Json(object value) => JsonSerializer.SerializeToElement(value);
 
     private static IEnumerable<string?> Codes(JsonElement page) =>
         page.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("code").GetString());
