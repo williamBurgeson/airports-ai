@@ -16,6 +16,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.OpenApi;
+using ModelContextProtocol;
 using Scalar.AspNetCore;
 
 namespace AirportsAi.Presentation;
@@ -206,9 +207,16 @@ public static class DependencyInjection
             })
             .AddHttpMessageHandler<ExchangeCallerTokenHandler>();
 
+        // Tool results carry enums as camel-case names, for example "kilometres", as the REST API's
+        // responses do. Otherwise the MCP library's own settings apply. Those already hold an enum
+        // converter that writes C# names, and the first converter that fits is used, so this one
+        // goes in front of it.
+        var toolJson = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions);
+        toolJson.Converters.Insert(0, new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+
         services.AddMcpServer(options => options.ServerInfo = new() { Name = "airports-ai", Version = "1.0.0" })
             .WithHttpTransport(options => options.Stateless = true)
-            .WithTools<AirportTools>();
+            .WithTools<AirportTools>(toolJson);
     }
 
     // The AI host behind POST /api/ask, its MCP client's HTTP connection, and the limit on questions

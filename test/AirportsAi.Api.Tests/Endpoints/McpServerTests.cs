@@ -80,6 +80,19 @@ public class McpServerTests(AirportsAiApiFactory api) : IClassFixture<AirportsAi
     }
 
     [Fact]
+    public async Task Tool_Results_Name_Enum_Values_As_The_Rest_Api_Does()
+    {
+        var page = await CallAsync("airports_near", new()
+        {
+            ["point"] = Json(new { latitude = 51.5074, longitude = -0.1278 }),
+            ["unit"] = "nauticalMiles",
+            ["maxResults"] = 1,
+        });
+
+        page.GetProperty("items")[0].GetProperty("unit").GetString().Should().Be("nauticalMiles");
+    }
+
+    [Fact]
     public async Task Search_Airports_Takes_A_Box_Which_May_Cross_The_180th_Meridian() =>
         (await CallAsync("search_airports", new()
         {

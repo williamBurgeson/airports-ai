@@ -56,6 +56,27 @@ public class AskTests(AirportsAiApiFactory api) : IClassFixture<AirportsAiApiFac
     }
 
     [Fact]
+    public async Task Tells_The_Model_To_Take_Airport_Facts_From_The_Tools_But_Allows_Its_Knowledge_Of_Places()
+    {
+        UseScript(_ => new ChatResponse(new ChatMessage(ChatRole.Assistant, "Noted.")));
+
+        await AskAsync(new AskRequest("Airports near Ankara?"));
+
+        SystemMessage().Should().Contain("every fact about airports from the tools")
+            .And.Contain("about where places are");
+    }
+
+    [Fact]
+    public async Task Tells_The_Model_Not_To_Repeat_Searches()
+    {
+        UseScript(_ => new ChatResponse(new ChatMessage(ChatRole.Assistant, "Noted.")));
+
+        await AskAsync(new AskRequest("Airports near Ankara?"));
+
+        SystemMessage().Should().Contain("do not repeat a search");
+    }
+
+    [Fact]
     public async Task Tells_The_Model_When_The_User_Has_Not_Shared_A_Location()
     {
         UseScript(_ => new ChatResponse(new ChatMessage(ChatRole.Assistant, "Noted.")));

@@ -105,9 +105,13 @@ public sealed class AiHost(
                 $"The user's location is latitude {location.Latitude}, longitude {location.Longitude}.");
 
         return $"""
-            You answer questions about the world's airports, using only the tools provided. Do not answer
-            from memory: if the tools cannot answer, say so.
+            You answer questions about the world's airports. Take every fact about airports from the tools
+            provided, never from memory: if the tools cannot answer, say so. You may use what you know
+            about where places are, such as a city's latitude and longitude, to give the tools a point to
+            search from.
             Look territory codes up with find_territories rather than guessing them.
+            Make only the tool calls the question needs. Once a result answers the question, answer it;
+            do not repeat a search from a slightly different point or with slightly different settings.
             The app shows the full results of your tool calls in a table beside your answer, so keep the
             answer short: name the few most relevant airports and say how many there are in all.
             {where}
