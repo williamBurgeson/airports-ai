@@ -87,6 +87,7 @@ public static class DependencyInjection
         });
 
         services.AddDemoAuth(configuration);
+        services.Configure<DebuggingOptions>(configuration.GetSection(DebuggingOptions.SectionName));
         services.AddAirportsMcpServer(configuration);
         services.AddAiHost(configuration);
 
@@ -178,7 +179,12 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
         services.AddTransient<ForwardCallerTokenHandler>();
-        services.AddHttpClient<AirportsApiClient>(client => client.BaseAddress = apiBaseUrl)
+        var httpTimeout = HttpTimeout(configuration);
+        services.AddHttpClient<AirportsApiClient>(client =>
+            {
+                client.BaseAddress = apiBaseUrl;
+                client.Timeout = httpTimeout;
+            })
             .AddHttpMessageHandler<ForwardCallerTokenHandler>();
 
         services.AddMcpServer(options => options.ServerInfo = new() { Name = "airports-ai", Version = "1.0.0" })
@@ -194,7 +200,7 @@ public static class DependencyInjection
         var settings = section.Get<AskOptions>() ?? new AskOptions();
         services.Configure<AskOptions>(section);
 
-        services.AddHttpClient(AiHost.McpHttpClientName);
+        services.AddHttpClient(AiHost.McpHttpClientName, client => client.Timeout = HttpTimeout(configuration));
         services.AddScoped<AiHost>();
 
         services.AddRateLimiter(options =>
@@ -210,4 +216,8 @@ public static class DependencyInjection
                     }));
         });
     }
+
+    private static TimeSpan HttpTimeout(IConfiguration configuration) =>
+        TimeSpan.FromSeconds(
+            (configuration.GetSection(DebuggingOptions.SectionName).Get<DebuggingOptions>() ?? new DebuggingOptions()).HttpTimeoutSeconds);
 }

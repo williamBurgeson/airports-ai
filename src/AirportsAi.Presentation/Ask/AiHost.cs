@@ -17,6 +17,7 @@ public sealed class AiHost(
     IHttpClientFactory httpClientFactory,
     IOptions<McpOptions> mcpOptions,
     IOptions<AskOptions> askOptions,
+    IOptions<DebuggingOptions> debuggingOptions,
     TimeProvider timeProvider)
 {
     public const string McpHttpClientName = "airports-mcp";
@@ -58,6 +59,7 @@ public sealed class AiHost(
             {
                 Endpoint = new Uri(new Uri(mcpOptions.Value.ApiBaseUrl), "mcp"),
                 TransportMode = HttpTransportMode.StreamableHttp,
+                ConnectionTimeout = TimeSpan.FromSeconds(debuggingOptions.Value.McpConnectionTimeoutSeconds),
             },
             httpClient,
             ownsHttpClient: true);
