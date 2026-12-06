@@ -3,14 +3,11 @@ using AirportsAi.Infrastructure.Ai;
 using AirportsAi.Infrastructure.Persistence;
 using AirportsAi.Infrastructure.Persistence.ReadRepositories;
 using AirportsAi.Infrastructure.Persistence.Seeding;
-using Google.GenAI;
-using Google.GenAI.Types;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace AirportsAi.Infrastructure;
 
@@ -54,46 +51,20 @@ public static class DependencyInjection
         return services;
     }
 
-    // The AI model behind IChatClient: Gemini when a key is configured, wrapped in the daily budget.
-    // Swapping to another provider means changing what is created here, nothing else.
+    // The AI model behind IChatClient, its settings, and the daily budget it spends from. Swapping to
+    // another provider means changing what AiModelFactory creates, nothing else.
     private static void AddAiModel(this IServiceCollection services, IConfiguration configuration)
     {
-        var dailyCallBudget = Setting(configuration, AiOptions.DailyCallBudgetSetting, AiOptions.DefaultDailyCallBudget);
-        var callSettings = AiCallSettings.Default with
-        {
-            Attempts = Setting(configuration, AiOptions.RetryAttemptsSetting, AiOptions.DefaultRetryAttempts),
-            TimeoutPerAttempt = TimeSpan.FromSeconds(
-                Setting(configuration, AiOptions.TimeoutSecondsSetting, AiOptions.DefaultTimeoutSeconds)),
-        };
+        services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
+        services.AddOptions<GeminiOptions>()
+            .Bind(configuration.GetSection(GeminiOptions.SectionName))
+            .Configure(options => options.ApiKey ??= configuration[GeminiOptions.ApiKeySetting]);
+
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton(provider => new AiCallBudget(dailyCallBudget, provider.GetRequiredService<TimeProvider>()));
-
-        services.AddSingleton<IChatClient>(provider =>
-        {
-            var apiKey = configuration[AiOptions.ApiKeySetting];
-            if (string.IsNullOrWhiteSpace(apiKey))
-            {
-                return new NotConfiguredChatClient();
-            }
-
-            var model = configuration[AiOptions.ModelSetting]
-                ?? throw new InvalidOperationException($"{AiOptions.ModelSetting} must be set.");
-
-            // Google's client retries on its own, out of sight and with no timeout. That is turned off
-            // here so the guarded client does the retrying, with the same pauses, a timeout on each
-            // try, and a log line for each retry.
-            var google = new Client(
-                apiKey: apiKey,
-                httpOptions: new HttpOptions { RetryOptions = new HttpRetryOptions { Attempts = 1 } });
-
-            return new GuardedChatClient(
-                google.AsIChatClient(model),
-                provider.GetRequiredService<AiCallBudget>(),
-                callSettings,
-                provider.GetRequiredService<ILogger<GuardedChatClient>>());
-        });
+        services.AddSingleton(provider => new AiCallBudget(
+            provider.GetRequiredService<IOptions<AiOptions>>().Value.DailyCallBudget,
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<AiModelFactory>();
+        services.AddSingleton(provider => provider.GetRequiredService<AiModelFactory>().Create());
     }
-
-    private static int Setting(IConfiguration configuration, string key, int defaultValue) =>
-        int.TryParse(configuration[key], out var value) ? value : defaultValue;
 }

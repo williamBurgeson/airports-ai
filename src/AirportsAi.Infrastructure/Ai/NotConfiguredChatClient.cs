@@ -13,13 +13,13 @@ public sealed class NotConfiguredChatClient : IChatClient
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        throw new AiUnavailableException($"The AI model is not configured: {AiOptions.ApiKeySetting} is not set.");
+        throw new AiUnavailableException($"The AI model is not configured: {GeminiOptions.ApiKeySetting} is not set.");
 
     public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        throw new AiUnavailableException($"The AI model is not configured: {AiOptions.ApiKeySetting} is not set.");
+        throw new AiUnavailableException($"The AI model is not configured: {GeminiOptions.ApiKeySetting} is not set.");
 
     public object? GetService(Type serviceType, object? serviceKey = null) => null;
 

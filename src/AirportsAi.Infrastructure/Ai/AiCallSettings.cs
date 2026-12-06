@@ -1,10 +1,9 @@
 namespace AirportsAi.Infrastructure.Ai;
 
 /// <summary>
-/// How long one call to the AI model may take, and how often a busy model is tried again. The
-/// retry defaults are Google's own: 5 tries, pauses starting at 1 second and doubling up to 60,
-/// each with up to 1 second added at random so that callers who failed together don't all retry
-/// together.
+/// How long one call to the AI model may take, and how often a busy model is tried again. The retry
+/// defaults are Google's own; the timeout is ours, as Google's client has none. Random jitter on
+/// each pause stops callers who failed together from all retrying together.
 /// </summary>
 /// <param name="Attempts">Tries for each call, including the first. 1 means no retries.</param>
 /// <param name="TimeoutPerAttempt">How long one try may take before it counts as failed.</param>
@@ -18,12 +17,37 @@ public sealed record AiCallSettings(
     TimeSpan MaxPause,
     TimeSpan Jitter)
 {
+    /// <summary>
+    /// Google's default: the first try and four retries.
+    /// </summary>
+    public const int DefaultAttempts = 5;
+
+    /// <summary>
+    /// Long enough for a slow answer; a try that takes longer has probably hung.
+    /// </summary>
+    public const int DefaultTimeoutSeconds = 30;
+
+    /// <summary>
+    /// Google's default pause before the first retry.
+    /// </summary>
+    public const int DefaultFirstPauseSeconds = 1;
+
+    /// <summary>
+    /// Google's default longest pause.
+    /// </summary>
+    public const int DefaultMaxPauseSeconds = 60;
+
+    /// <summary>
+    /// Google's default for the most added at random to each pause.
+    /// </summary>
+    public const int DefaultJitterSeconds = 1;
+
     public static readonly AiCallSettings Default = new(
-        AiOptions.DefaultRetryAttempts,
-        TimeSpan.FromSeconds(AiOptions.DefaultTimeoutSeconds),
-        FirstPause: TimeSpan.FromSeconds(1),
-        MaxPause: TimeSpan.FromSeconds(60),
-        Jitter: TimeSpan.FromSeconds(1));
+        DefaultAttempts,
+        TimeSpan.FromSeconds(DefaultTimeoutSeconds),
+        TimeSpan.FromSeconds(DefaultFirstPauseSeconds),
+        TimeSpan.FromSeconds(DefaultMaxPauseSeconds),
+        TimeSpan.FromSeconds(DefaultJitterSeconds));
 
     /// <summary>
     /// The pause before the given retry, counting the first retry as 1.
