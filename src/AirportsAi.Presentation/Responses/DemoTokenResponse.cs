@@ -1,0 +1,11 @@
+namespace AirportsAi.Presentation.Responses;
+
+/// <summary>
+/// A signed token for a demo user. Send it as <c>Authorization: Bearer {AccessToken}</c>.
+/// </summary>
+public sealed record DemoTokenResponse(
+    string AccessToken,
+    string TokenType,
+    DateTimeOffset ExpiresAt,
+    string User,
+    string Role);

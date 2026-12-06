@@ -27,7 +27,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration)
-    .AddPresentation()
+    .AddPresentation(builder.Configuration)
     .AddGeminiRateLimiting();
 
 var app = builder.Build();
@@ -37,6 +37,8 @@ app.UseForwardedHeaders();
 app.Services.InitialiseReferenceData();
 
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UsePresentationSwaggerUi();
 
 // Kept out of the OpenAPI document, which describes the API itself.

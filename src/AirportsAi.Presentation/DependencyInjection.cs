@@ -1,15 +1,42 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AirportsAi.Presentation.Auth;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
 namespace AirportsAi.Presentation;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddPresentation(this IServiceCollection services)
+    public const string OpenApiDocumentPath = "/openapi/v1.json";
+
+    private const string BearerSchemeName = "Bearer";
+
+    // Shown at the top of Swagger UI and Scalar. Markdown.
+    private const string ApiDescription = """
+        **Yes, I know:** an API reference is usually switched off in production. This is a portfolio
+        project, so it is left on deliberately. The data is public and every endpoint here only reads
+        it, so go ahead and try them.
+
+        **To try them:** call `POST /api/demo/token` with `{ "user": "alice" }` or `{ "user": "bob" }`,
+        then paste the `accessToken` into **Authorize**. Paste only the token itself, without
+        `Bearer` in front: the page adds that. The token endpoint stands in for a real identity
+        provider and authenticates nobody.
+
+        Airports, territories and continents, searchable by name, code, area and distance. The same
+        operations are to be offered to AI assistants through an MCP server. Source:
+        [github.com/williamBurgeson/airports-ai](https://github.com/williamBurgeson/airports-ai).
+        """;
+
+    public static IServiceCollection AddPresentation(this IServiceCollection services, IConfiguration configuration)
     {
         // Enums travel as camel-case names, for example "miles", in responses and the OpenAPI document.
         var enumsAsNames = new JsonStringEnumConverter(JsonNamingPolicy.CamelCase);
@@ -20,28 +47,45 @@ public static class DependencyInjection
 
         services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(enumsAsNames));
         services.AddProblemDetails();
-        services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+        services.AddOpenApi(options =>
         {
-            document.Info.Title = "Airports AI";
-            document.Info.Description = ApiDescription;
-            return Task.CompletedTask;
-        }));
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                document.Info.Title = "Airports AI";
+                document.Info.Description = ApiDescription;
+                document.Components ??= new OpenApiComponents();
+                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+                document.Components.SecuritySchemes[BearerSchemeName] = new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    Description = "A token from POST /api/demo/token.",
+                };
+                return Task.CompletedTask;
+            });
+
+            // Endpoints that need a token say so, which gives them a padlock and sends the token.
+            options.AddOperationTransformer((operation, context, _) =>
+            {
+                var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+                if (metadata.OfType<IAuthorizeData>().Any() && !metadata.OfType<IAllowAnonymous>().Any())
+                {
+                    operation.Security ??= [];
+                    operation.Security.Add(new OpenApiSecurityRequirement
+                    {
+                        [new OpenApiSecuritySchemeReference(BearerSchemeName, context.Document)] = [],
+                    });
+                }
+
+                return Task.CompletedTask;
+            });
+        });
+
+        services.AddDemoAuth(configuration);
 
         return services;
     }
-
-    public const string OpenApiDocumentPath = "/openapi/v1.json";
-
-    // Shown at the top of Swagger UI and Scalar. Markdown.
-    private const string ApiDescription = """
-        **Yes, I know:** an API reference is usually switched off in production. This is a portfolio
-        project, so it is left on deliberately. The data is public and every endpoint here only reads
-        it, so go ahead and try them.
-
-        Airports, territories and continents, searchable by name, code, area and distance. The same
-        operations are to be offered to AI assistants through an MCP server. Source:
-        [github.com/williamBurgeson/airports-ai](https://github.com/williamBurgeson/airports-ai).
-        """;
 
     /// <summary>
     /// Maps the controllers, the OpenAPI document at /openapi/v1.json and its browsable
@@ -65,4 +109,47 @@ public static class DependencyInjection
             options.SwaggerEndpoint(OpenApiDocumentPath, "Airports AI");
             options.DocumentTitle = "Airports AI";
         });
+
+    // Standard JWT bearer checks on the tokens the demo issuer signs: signature, issuer, audience
+    // and expiry.
+    private static void AddDemoAuth(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(DemoAuthOptions.SectionName);
+        var settings = section.Get<DemoAuthOptions>() ?? new DemoAuthOptions();
+
+        if (System.Text.Encoding.UTF8.GetByteCount(settings.SigningKey) < DemoAuthOptions.MinSigningKeyBytes)
+        {
+            throw new InvalidOperationException(
+                $"{DemoAuthOptions.SectionName}:SigningKey must be set to at least {DemoAuthOptions.MinSigningKeyBytes} bytes. " +
+                "Locally it comes from appsettings.Development.json or user secrets; on the server from the " +
+                "environment variable DemoAuth__SigningKey.");
+        }
+
+        services.Configure<DemoAuthOptions>(section);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<DemoTokenIssuer>();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                // Keep claim names as they are in the token, such as "sub" and "role", so that
+                // [Authorize(Roles = ...)] reads the "role" claim.
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = settings.Issuer,
+                    ValidAudience = settings.Audience,
+                    IssuerSigningKey = DemoTokenIssuer.SigningKey(settings),
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.FromSeconds(30),
+                    NameClaimType = "name",
+                    RoleClaimType = AuthClaims.Role,
+                };
+            });
+
+        services.AddAuthorization();
+    }
 }
