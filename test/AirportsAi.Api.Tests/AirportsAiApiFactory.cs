@@ -57,6 +57,7 @@ public sealed class AirportsAiApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("DemoAuth:SigningKey", SigningKey);
         builder.UseSetting("Mcp:ApiBaseUrl", "http://localhost/");
         builder.UseSetting("Ask:QuestionsPerMinute", "1000");
+        builder.UseSetting("Ask:QuestionsPerDay", "1000");
 
         // The MCP tools call the REST API, and the AI host calls the MCP server, over HTTP; in the
         // test host that HTTP goes to the in-memory server rather than a network port.

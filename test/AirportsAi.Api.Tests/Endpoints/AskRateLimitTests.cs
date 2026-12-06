@@ -35,6 +35,18 @@ public class AskRateLimitTests(AirportsAiApiFactory api) : IClassFixture<Airport
         (await AskFromAsync(limited, token, "203.0.113.2")).Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task An_Address_Past_Its_Daily_Limit_Is_Refused_Even_Within_Its_Minute_Limit()
+    {
+        using var limited = api.WithWebHostBuilder(builder => builder
+            .UseSetting($"{AskOptions.SectionName}:{nameof(AskOptions.QuestionsPerMinute)}", "1000")
+            .UseSetting($"{AskOptions.SectionName}:{nameof(AskOptions.QuestionsPerDay)}", "1"));
+        var token = await TokenAsync(limited);
+
+        (await AskFromAsync(limited, token, "203.0.113.1")).Should().Be(HttpStatusCode.BadRequest);
+        (await AskFromAsync(limited, token, "203.0.113.1")).Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
     private WebApplicationFactory<Program> LimitedToOneQuestionAMinute() =>
         api.WithWebHostBuilder(builder => builder.UseSetting($"{AskOptions.SectionName}:{nameof(AskOptions.QuestionsPerMinute)}", "1"));
 

@@ -5,6 +5,7 @@ using System.Threading.RateLimiting;
 using AirportsAi.Presentation.Ask;
 using AirportsAi.Presentation.Auth;
 using AirportsAi.Presentation.Mcp;
+using AirportsAi.Presentation.RateLimiting;
 using AirportsAi.Presentation.Requests;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -43,8 +44,8 @@ public static class DependencyInjection
 
         **About `POST /api/ask`:** it runs on a small free daily allowance of AI calls, shared by
         everyone who tries it, so please ask a few questions rather than many. Each address may ask a
-        few a minute (429 past that), and once the day's allowance is used up the AI answers 503 until
-        midnight UTC. The free model is sometimes busy, so an answer can take a while.
+        few a minute and a few dozen a day (429 past either), and once the day's allowance is used up
+        the AI answers 503 until midnight UTC. The free model is sometimes busy, so an answer can take a while.
 
         Airports, territories and continents, searchable by name, code, area and distance. The same
         operations are offered to AI assistants by an MCP server at `/mcp`, using the same tokens. Source:
@@ -211,8 +212,9 @@ public static class DependencyInjection
     }
 
     // The AI host behind POST /api/ask, its MCP client's HTTP connection, and the limit on questions
-    // from each client address. Every visitor can sign in as the same demo user, so a limit per user
-    // would be shared by all of them; a limit per address gives each visitor their own.
+    // from each client address, a minute and a day at a time. Every visitor can sign in as the same
+    // demo user, so a limit per user would be shared by all of them; a limit per address gives each
+    // visitor their own, and the daily one stops any one visitor using up the day's AI allowance.
     private static void AddAiHost(this IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection(AskOptions.SectionName);
@@ -226,15 +228,16 @@ public static class DependencyInjection
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(AskOptions.RateLimitPolicy, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
+                RateLimitPartition.Get(
                     httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = settings.QuestionsPerMinute,
-                        Window = TimeSpan.FromMinutes(1),
-                    }));
+                    _ => new AllWindowsRateLimiter(
+                        Window(settings.QuestionsPerMinute, TimeSpan.FromMinutes(1)),
+                        Window(settings.QuestionsPerDay, TimeSpan.FromDays(1)))));
         });
     }
+
+    private static FixedWindowRateLimiter Window(int questions, TimeSpan length) =>
+        new(new FixedWindowRateLimiterOptions { PermitLimit = questions, Window = length });
 
     private static TimeSpan HttpTimeout(IConfiguration configuration) =>
         TimeSpan.FromSeconds(

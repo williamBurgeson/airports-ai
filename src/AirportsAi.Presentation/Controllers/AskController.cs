@@ -23,8 +23,8 @@ public sealed class AskController(AiHost host) : ControllerBase
     [EndpointDescription(
         "An AI model answers using the MCP tools, acting as you, and the response holds its answer and the " +
         "data from each tool it called. This runs on a small free daily allowance of AI calls shared by " +
-        "everyone, so please ask a few questions rather than many. Each address may ask a few a minute " +
-        "(429 past that); once the day's allowance is used up, or if the free model is busy, the answer is 503.")]
+        "everyone, so please ask a few questions rather than many. Each address may ask a few a minute and a " +
+        "few dozen a day (429 past either); once the day's allowance is used up, or if the free model is busy, the answer is 503.")]
     [EnableRateLimiting(AskOptions.RateLimitPolicy)]
     [ProducesResponseType<AskResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

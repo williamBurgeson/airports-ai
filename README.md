@@ -183,10 +183,19 @@ Gemini's free daily allowance, so:
 - each client address may ask 5 questions a minute (`Ask:QuestionsPerMinute`), with 429 past
   that. The limit is per address, not per user, because every visitor can sign in as the same demo
   user. Behind Render's proxy the address comes from `X-Forwarded-For`;
+- each client address may ask 40 questions a day (`Ask:QuestionsPerDay`), counted from its first
+  question. That is about 60% of the day's AI allowance, so no one visitor can use all of it;
 - the app stops calling the model after 200 calls a day, UTC (`Ai:DailyCallBudget`), below the
   free limit, and answers 503 with a plain message instead;
 - a busy or refusing model also gives a 503 with the reason, never a raw error;
 - without `GEMINI_API_KEY` the app still runs, and `/api/ask` says the AI is not configured.
+
+These counts are held in memory, so they start again whenever the app restarts, including each
+time Render's free tier wakes it from sleep after 15 quiet minutes. An active visitor keeps the app
+awake, so their counts hold while they use it. Keeping counts across restarts would need an
+outside store such as Redis, which is more than a demo needs. Google's own free-tier quota is the
+final limit: past it, Gemini refuses and `/api/ask` answers 503. With no card on the account,
+nothing can be billed.
 
 The model sits behind `IChatClient` (Microsoft.Extensions.AI), registered in the Infrastructure
 layer. Switching to Claude or another provider changes that one registration.

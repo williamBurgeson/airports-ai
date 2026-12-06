@@ -16,6 +16,13 @@ public sealed class AskOptions
     public int QuestionsPerMinute { get; init; } = 5;
 
     /// <summary>
+    /// Questions each client address may ask in a day, counted from its first question. At about
+    /// three model calls a question, the default is about 60% of the daily AI allowance, so no one
+    /// visitor can use all of it.
+    /// </summary>
+    public int QuestionsPerDay { get; init; } = 40;
+
+    /// <summary>
     /// Rounds of tool calls allowed for one question before the model must answer.
     /// </summary>
     public int MaxToolRounds { get; init; } = 5;
