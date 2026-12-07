@@ -58,6 +58,8 @@ public class AirportsApiClientTests
         request.RequestUri!.AbsolutePath.Should().Be("/api/ask/stream");
         request.Headers.Authorization!.ToString().Should().Be($"Bearer {Token}");
         request.Headers.Accept.ToString().Should().Be("text/event-stream");
+        request.Options.TryGetValue(AirportsApiClient.BrowserStreaming, out var streaming).Should().BeTrue();
+        streaming.Should().BeTrue("in a browser, events must arrive as they happen, not all at the end");
         var body = JsonDocument.Parse(_api.LastRequestBody!).RootElement;
         body.GetProperty("question").GetString().Should().Be("Airports near me?");
         body.GetProperty("location").GetProperty("latitude").GetDouble().Should().Be(51.5);

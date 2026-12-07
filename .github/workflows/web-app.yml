@@ -1,0 +1,58 @@
+# Builds and tests the server and the client library, then publishes the web app, the shared
+# Blazor UI in WebAssembly, to GitHub Pages at https://williamburgeson.github.io/airports-ai/.
+# Runs on every push to main, as Render does for the API, and can be started by hand.
+name: Web app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push replaces one still waiting.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Everything but the MAUI apps, which need workloads this runner has no use for.
+      - name: Test
+        run: dotnet test AirportsAi.Server.slnf --configuration Release
+
+      - name: Publish the web app
+        run: dotnet publish src/AirportsAi.App.Web --configuration Release --output publish
+
+      # The site lives under /airports-ai/, and Pages answers unknown paths with 404.html,
+      # which as a copy of index.html lets the app handle its own routes.
+      - name: Prepare for GitHub Pages
+        run: |
+          sed -i 's|<base href="/" />|<base href="/airports-ai/" />|' publish/wwwroot/index.html
+          cp publish/wwwroot/index.html publish/wwwroot/404.html
+          touch publish/wwwroot/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
