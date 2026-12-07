@@ -7,10 +7,28 @@ answer with a grid of results.
 **Status:** the back end is live (REST API, MCP server and the AI host behind `POST /api/ask`),
 and two apps, one in native XAML and one in Blazor, ask it questions on Windows and Android.
 
+## Try it
+
+- **In the browser:** [williamburgeson.github.io/airports-ai](https://williamburgeson.github.io/airports-ai/),
+  the Blazor UI running in WebAssembly. Nothing to install.
+- **The apps:** Windows and Android downloads on the
+  [Releases page](https://github.com/williamBurgeson/airports-ai/releases). They are unsigned
+  demo builds: Windows SmartScreen asks you to confirm ("More info", then "Run anyway"), and
+  Android needs installing apps from unknown sources allowed.
+- **The API:** [Swagger UI](https://airports-ai.onrender.com/swagger) or
+  [Scalar](https://airports-ai.onrender.com/scalar). Get a token from `POST /api/demo/token`,
+  then try `POST /api/ask` or the airport searches.
+- **The MCP server:** connect any MCP client to `https://airports-ai.onrender.com/mcp`, as
+  described under [MCP server](#mcp-server).
+
+The API runs on a free tier that sleeps when idle, so the first request can take up to a minute,
+and the AI has a small free daily allowance shared by everyone.
+
 ## Shape
 
 - **Front end:** two .NET MAUI apps for Windows and Android, one with a native XAML UI and one
-  with a Blazor UI, sharing everything beneath the UI. See [The apps](#the-apps).
+  with a Blazor UI, sharing everything beneath the UI, and the same Blazor UI in the browser on
+  GitHub Pages. See [The apps](#the-apps).
 - **Back end:** one ASP.NET Core app on Render (free tier), with three roles:
   - `POST /api/ask`: the AI host. Runs the loop between the model and the MCP tools.
     `POST /api/ask/stream` does the same and sends each step as it happens.
@@ -289,7 +307,9 @@ Every `/api` endpoint except the token endpoint needs a JWT; without one the API
 
 ## The apps
 
-Two apps ask the same questions in two UI technologies, over one shared library:
+Two apps ask the same questions in two UI technologies, over one shared library. They have the
+same features: anything added to one is added to the other, and where something cannot be done
+in one of them, this section says so.
 
 ```
 AirportsAi.App.Maui (XAML)          AirportsAi.App.Hybrid (MAUI + BlazorWebView)
@@ -316,9 +336,15 @@ AirportsAi.App.Maui (XAML)          AirportsAi.App.Hybrid (MAUI + BlazorWebView)
   - the airports in each answer's tool data, read out as cards with their distances.
 - **The XAML app** binds pages to the view models: a Shell with a flyout menu, the chat page,
   and a Markdown view built from labels and spans.
-- **The Blazor UI** is a Razor class library with MudBlazor, hosted by the MAUI Blazor Hybrid app.
-  The same library can be hosted by a Blazor WebAssembly app for the browser.
-- Both apps keep the demo token in the device's secure storage, signed in as Alice for now.
+- **The Blazor UI** is a Razor class library with MudBlazor, hosted twice: by the MAUI Blazor
+  Hybrid app, and by a Blazor WebAssembly app (`AirportsAi.App.Web`) in the browser. The web app
+  is the same UI with the same features, so it needs no work of its own beyond its host.
+- The MAUI apps keep the demo token in the device's secure storage, signed in as Alice for now;
+  the web app keeps it for as long as the page is open.
+- **Hosting the web app:** a GitHub Actions workflow (`.github/workflows/web-app.yml`) runs the
+  tests and publishes the web app to GitHub Pages on every push to `main`, as Render deploys the
+  API. The API allows browsers to call it from that address only (`Cors:AllowedOrigins`), and
+  the client asks the browser to hand over the answer's events as they arrive.
 - **Look:** the green, header bar and side menu of the earlier
   [charter-flights-react](https://github.com/williamBurgeson/charter-flights-react) app, as a
   Material 3 palette from its green.
@@ -348,7 +374,7 @@ Built from the back:
 5. `/api/ask` host with Gemini.
 6. Shared client library: API client, view models and Markdown, with tests.
 7. The two apps: native XAML, and Blazor (MudBlazor) in a MAUI Hybrid host.
-8. CI/CD.
+8. The web app on GitHub Pages, built, tested and deployed by GitHub Actions.
 
 ## Run locally
 

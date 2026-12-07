@@ -18,6 +18,13 @@ public sealed class AirportsApiClient(HttpClient httpClient) : IAirportsApi
 {
     private const string EventStream = "text/event-stream";
 
+    /// <summary>
+    /// In a browser, asks for the response to be handed over as it arrives rather than once all of
+    /// it has. The option Blazor's own <c>SetBrowserResponseStreamingEnabled</c> sets; elsewhere
+    /// it is ignored.
+    /// </summary>
+    public static readonly HttpRequestOptionsKey<bool> BrowserStreaming = new("WebAssemblyEnableStreamingResponse");
+
     // As the API writes them: camel-case names, enums included.
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -47,6 +54,7 @@ public sealed class AirportsApiClient(HttpClient httpClient) : IAirportsApi
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         request.Headers.Accept.ParseAdd(EventStream);
+        request.Options.Set(BrowserStreaming, true);
 
         // Headers only, so the events can be read as they arrive rather than once all have.
         using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
